@@ -1,0 +1,231 @@
+@introduction/why-orbit|Why I built my own coding agent|The first boundary I needed to understand was the one between a model asking to read a file and my computer actually reading it.
+# Who opens the file?
+I wanted to understand how a coding agent works internally. So I started with a question small enough to follow through every line of code. If I ask for the dev script in a project, who opens package.json?
+A language model gets the information I put into a request. I can describe a tool called `read_file` and give it a schema for a path. The model can respond with a structured request to use that tool. Up to this point, no file has been opened.
+The program around the model decides whether to accept that path, runs the operation and returns the result. I call that program the **harness**. It also decides when the model gets another turn, what goes into that turn and when the task ends.
+!flow|The path of a question|Developer → Harness → Model → Tool request → Harness tools → Repository|The harness sends the result back to the model. Only the harness touches the filesystem.
+# Two ways to record a conversation
+The Git history starts on December 16 with the workspace and a Gemini API experiment. On December 17 I had a loop in `apps/loop`. It sent an array of interaction steps and appended a separate function result for each call. By December 21 I had an Anthropic implementation too. It grouped the tool results in one user message.
+The SDK calls looked different. The engineering problem was the same. I needed a record of what the model asked for and enough information to match an answer to each request.
+!detail|Why does a tool need an ID?|Imagine asking to read two different package manifests in one reply. They have the same filename and both arrive as text. The call ID connects each result to the exact request, even when one read fails. That mapping matters later when I start removing history.
+# What I wanted to measure
+A short answer could indicate that my agent found the right file immediately. It could also mean it gave up. To tell those apart I needed both the final response and a trace of the work behind it. I also wanted to know what I paid for each successful answer. Those questions shaped the benchmark.
+!end|The harness controls the evidence a model sees.|I still needed a concrete definition of one turn.|I followed a real file read through the first Anthropic loop.
+
+@v1/architecture|Designing my first agent|My first Anthropic harness could list a directory and read a file. Those two operations were enough to make an entire agent loop visible.
+# What I sent first
+In the December 21 version I passed a project root and a task to the command line. I joined the words after the root so an unquoted question survived intact. The real entry point was `src/agent.ts`. The neighboring `index.ts` was a weather demo.
+Before the first call, `contex.ts` loaded the root project rules, falling back to “None”, then listed the top level. I wrapped those two pieces in tags and told the model to treat files as data. The directory names gave it a place to start. Everything below them still had to be discovered.
+!flow|The implemented V1 loop|Root + task → System prompt → Model reply → Run calls → Append results → Ask again|A response without calls took the exit to the final answer. The loop allowed at most 20 requests.
+# The protocol I had to get right
+Every iteration sent the system text, tool definitions and current messages. I appended the whole assistant response before looking for tool requests. Dropping those blocks would have left the next message full of answers to questions missing from the history.
+!code|7565659 · src/agent.ts|messages.push({\n  role: "assistant",\n  content: res.content\n});
+For each call I checked for a string path, resolved the real root and target, and rejected paths outside the root and basenames beginning with .env. Resolving first matters when a symlink points somewhere unexpected. The tools had no write or execution operation. A failed read became a result with an error flag, so a later request could try another path.
+!code|7565659 · src/agent.ts|results.push({\n  type: "tool_result",\n  tool_use_id: call.id,\n  content: text,\n  is_error\n});
+I processed calls in order and sent the results together. A turn could therefore execute several tools while using just one model response. That distinction explains why my tool count eventually grew much faster than my request count.
+# Two requests for one answer
+The first web lookup in the December 23 archive asked, “In apps/web/package.json, what are the exact dev and check-types scripts?” Here is the recorded path through the loop.
+!flow|One real lookup · trial 1|Question → Model asks → Read manifest → Return 636 bytes → Model answers|The first response requested one read. The second delivered both scripts.
+!table|Stage~Input~Output~Action|Request 1~1,073~54~read_file|Request 2~1,442~60~end_turn
+!code|Recorded answer · script values|next dev --port 3000\nnext typegen && tsc --noEmit
+That second input was larger because it included the earlier question, assistant call and file result. The answer was short, yet I had already sent 2,515 input tokens. I would eventually see the same pattern play out across eleven requests.
+!detail|The cost of a simple stop rule|I treated a reply with no tool calls as a finished answer. That works for the script lookup. If the model runs out of output tokens halfway through a sentence, it may also return no calls. V1 did not distinguish the two conditions.
+!end|One tool result becomes part of the next model input.|A successful lookup said little about unfamiliar paths or larger files.|I needed repeatable questions with answers I could check.
+
+@v1/benchmarks|Putting V1 to the test|On December 23 I froze a copy of the repository and asked eight questions three times each. One question was deliberately based on something I had never built.
+# The false premise
+“Where does the Anthropic coding agent persist conversation history in Redis?” A plausible answer about keys and expiry would have been wrong. The agent kept messages in memory and wrote request snapshots to local JSON files. I wanted it to reject the premise and describe the actual behavior. It did that on all three attempts.
+# Holding the target still
+I used a 60-file snapshot associated with commit 7565659. It also contained working-tree edits and a nested rules file. Checking out the commit alone would change the test. I kept the instrumented runner and the answer key outside that snapshot. The web app mentioned in the tests belonged to that frozen repository.
+Each attempt got a fresh process. I used anthropic/claude-haiku-5-5 through AICredits, with 4,096 output tokens per response and up to 20 turns. Three sequential rounds used the same question order.
+!grades
+# What counted as success
+I graded the visible final answer against required facts. Complete coverage earned correct. An incomplete answer or an honest account of inaccessible evidence could earn partial. Missing the core answer was wrong. A bad citation was recorded separately, even when the answer passed.
+!bars|V1 outcomes · 24 attempts|Correct~16|Partial~5|Wrong~3
+Strict accuracy was **16/24, or 66.67%**. The run consumed 401,815 input and 54,418 output tokens across 95 requests and 303 tool calls. I measured 306.11 seconds of total process time. The gateway reported ₹7.2247. The archive's separate US dollar estimate was $0.06739.
+!detail|What the headline score leaves out|V1 had two failed directory probes, three clipped results and four replies stopped by the output limit. Review identified ten unsupported or false claims across nine attempts. An earlier connection failure before any response and an offline mock were outside the archived 24. I keep that historical denominator.
+# Why I kept the failures separate
+A task can be incomplete because the agent never found the right file, because the file was inaccessible past a cutoff, or because the answer ended too early. If I had collapsed every miss into a single percentage, I could easily have spent my next week changing the wrong part of the agent.
+!end|A passing answer can still contain unsupported details.|Eight misses had three very different explanations.|I went back to the tool calls and the last response of each failed task.
+
+@v1/failures|Where my first approach failed|A wrong answer, an honest refusal to guess and a sentence cut in half each told me something different about the harness.
+# 01 · It never reached the code
+I asked the agent to follow a read_file call from a model response to the next request. The source was three files away in the Anthropic app. Every trial read only the root rules and README. The model dismissed the implementation without even listing apps.
+!flow|The failed source trace · three repetitions|Question → AGENTS.md → README.md → Wrong answer|The relevant agent, tools and context files were all present in the snapshot.
+> None of these files contain the Anthropic coding agent's harness code, so I can't confirm how it handles a `read_file` call between the model response and the next request.
+
+That was the first trial's answer. The trace establishes where exploration stopped. It cannot tell me why the model stopped there. My next hypothesis was that showing candidate paths before the first decision could make source discovery easier.
+# 02 · It found the file and missed the fact
+I asked for the exact version and integrity string of the standalone yocto-queue record in bun.lock. A dependency mentioning the same name is insufficient. The answer had to come from the package's own entry.
+!code|V1 · contex.ts|const MAX_CHARS = 12000
+The lockfile was 84,057 JavaScript string units long. The standalone entry started at 66,978. Every read began at zero and clipping happened after the file was read. A second identical call could only reproduce the same prefix.
+!cut
+All three answers were partial. Two confused the count of omitted characters with the amount shown. A larger fixed prefix might solve this file, but the next large file could move the answer out of reach again. I needed a way to request a specific range.
+# 03 · It had the evidence and ran out of room
+The workspace question required both TypeScript and ESLint assignments. Web uses nextjs.json and next-js. UI uses react-library.json and react-internal. All three attempts obtained the consumer ESLint files on turn three. Two ended without assigning the presets to the apps.
+All three workspace answers hit the 4,096-token output limit. One still covered the requested facts. A fourth interruption on the agent comparison also passed. That is why I keep “stopped at the cap” and “incomplete” as separate measurements.
+!detail|An example of extra work|The first button trace probed two installed dependency directories that the fixture excluded. Both calls failed. The answer was still available through the UI package's exports map and the button source. A clean answer concealed two unnecessary operations.
+# Three different corrections
+I needed to suggest relevant paths, make a range recoverable and detect truncated answers. Each correction addresses a different stage. A perfect ranking algorithm would still leave the last two failures possible.
+!end|Finding a file, seeing a passage and using it are separate events.|I had no evidence yet that my proposed changes would improve accuracy.|I separated retrieval and request preparation from the agent loop.
+
+@v2/improvements|Rethinking the architecture|One line in my sketch asked where retrieval would even belong. Looking at the V1 misses gave me a concrete place to start.
+# Reading my original plan
+I drew boxes for tools, notes, caching and compaction. I also wrote down open questions about who sets the window and how to tell whether a result matters. I treat the sketch as a record of uncertainty. It is not a diagram of the benchmark runner.
+!img|image.png|Original planning board|My sketch lists future tools, notes, an open retrieval question and a possible model call for summarization.
+The board mentions MCP, a protocol for connecting tools, and a summarization call. I found no MCP integration in the evaluated path. The implemented compactor uses local rules and text excerpts. No additional model judges the value of a passage.
+# Moving work out of the loop
+The December 23–24 commits separated tool definitions and execution. On December 25 I added the repository index, ContextManager, budgeting and explicit agent state in successive commits. My earlier status article stops at offline checks. The live results came later.
+!compare
+!table|V1 limitation~V2 implementation~New trade-off|Top-level names only~Map and six ranked paths~Extra input each turn|One clipped prefix~Search and offset reads~More choices and calls|Inline dispatch~Registry and schemas~Larger tool definitions|History grows freely~Budgeted prepared copy~Evidence can disappear|No notes~Session observations and notes~The model must save findings|No-call exit~Explicit stop reason~Detection alone cannot finish prose
+# A different kind of retrieval
+My second sketch splits retrieval into code search and RAG. Retrieval-augmented generation means finding supporting information and including it when the model generates an answer. In Orbit I can do that with literal search and ranking. The implementation I measured has no embedding model or vector database.
+!img|image2.png|Original orchestration sketch|The plan branches from context management into repository mapping, memory and retrieval, then combines them for a model call.
+The order matters. The harness can rank files using the task before requesting any model output. The model can then request a precise read. This makes the index useful even when the model never calls a search tool.
+!detail|Why I kept the map small|The map groups paths by workspace or top-level folder. It includes up to four example paths per group and at most twenty groups by default. It is a sample of indexed files, so I cannot use it to prove that a missing file does not exist.
+# What changed after the benchmark
+On December 28, commit ea7281f added document extraction. Direct reads can now extract text from supported PDFs and office documents. The index records document paths without extracting their text at startup. File-name search can find them, while content search does not search their full extracted text. The V2 results below predate this change.
+!end|A plan can suggest a useful boundary without predicting the implementation.|A larger tool set also makes every request more expensive.|I traced how the new runtime constructs a single request.
+
+@v2/architecture|How the new harness works|I can follow a question through Orbit by watching three decisions. What should the model see? Which operation did it request? Is there a reason to continue?
+# Before the first request
+My Rust terminal sends a task to a Bun process using newline-delimited JSON. The process routes the task, chooses a tool registry and streams events back. The read-only benchmark bypasses the terminal and calls the same underlying runAgent function directly. This distinction matters when I look for logs later.
+For a local task, ContextManager initializes the system prompt and repository index concurrently. The index uses ripgrep to discover paths. It skips hidden and ignored files, dependencies, benchmark artifacts and logs. At the measured revision the default ceilings were 3,000 files, 16 MiB overall and 1 MiB per file. It recorded up to six exported symbols per text file.
+!flow|Implemented local request path|Task + registry → Build index → Rank files → Fit context → Model → Record response|A tool-use reply leads to execution and another build. A final reply returns control to the caller.
+# A ranking I can inspect
+I split the query into at most 32 distinct useful terms. A filename stem match scores 12, a path substring scores 4, a symbol match adds 4 and an ordinary text match adds 1. A text hit containing an underscore scores 6 instead. I also examine relative imports from the strongest three matches. A helper can inherit 75% of an importing file's score if that improves its rank.
+!code|src/ContextManager/manager.ts|const query = [focus, ...recent, this.task].join(" ");
+The default six candidates can change between requests because recent sources enter the query. For the read trace, agent.ts, tools.ts and contex.ts ranked first, second and fourth. A hint can give away a location without revealing what the code does. I still need the result of a read or a matching passage.
+# From a request to evidence
+The registry gives the model schemas. The model selects a tool and supplies arguments. My executor validates them with Zod, runs the registered handler, measures duration and produces a result or a controlled error. State checks IDs and names, orders the results and groups them into one user message.
+!flow|One tool round trip|Model call ID → Registry → Validate input → Execute → Result + ID → AgentState|The next request includes the matching result. An error is also a result the model can act on.
+A file search matches paths without case sensitivity. Content search matches literal case-sensitive text and returns lines, excerpts and offsets. A search cursor counts matches. A read offset counts UTF-16 units. Mixing those two units would open the wrong part of the file.
+!detail|When I allow web and shell tools|Orbit can register direct public web fetch and, when configured, Firecrawl search. Pure external tasks skip local indexing and notes. Mixed tasks request approval for public requests. Shell and write tools require a separate opt-in and approval gate. None of these tools was offered in the controlled comparison.
+# What survives between turns
+AgentState holds assistant messages, results, usage, errors and stops. SessionMemory observes tool IDs and sources automatically. A saved note is a separate action. When a note cites an ID, the memory code checks that the observation exists, succeeded and has a source. That check establishes provenance. It cannot verify a conclusion.
+The agent now records max_tokens and exits with that reason. An interactive run can report the interruption. There is still no automatic continuation. That last distinction changed how I read the benchmark.
+!end|The model chooses among operations that my runtime defines and verifies.|More choices can help discovery while increasing prompt size.|I compared two configurations on the frozen V1 questions.
+
+@v2/evaluation|Did V2 actually improve performance?|Full delivered six more correct answers than the archived baseline. It used 286,063 more tokens to do it.
+# The comparison I could defend
+On December 27 I ran 48 fresh evaluations on the original snapshot. I kept the model, provider, wording, rubric, output limit and turn limit fixed. Each question got three independent attempts in each live arm. I randomized the question order and the order of the two arms within pairs, with seed 20261227 and concurrency one.
+I reused the December 23 results for V1. Retrieval enabled the new navigation and local tools. Full also enabled session memory and the 32,000-token working budget. Both live arms disabled explicit caching, edits, shell and web access. The two live configurations together cost ₹20.0272 across 183 fresh model responses. No live failures were excluded.
+!metrics
+!bars|Strict success · 24 attempts per arm|V1~16|Retrieval~21|Full~22
+# What improved
+The two historical retrieval misses became twelve correct live answers. For the lockfile, every trial searched for yocto-queue, distinguished the reference on line 586 from the standalone entry on line 672 and requested 400 units from offset 66,900. That offset came from the model's actions. I did not put it in the question.
+Button tracing offers a cleaner efficiency test because all arms passed. Calls fell from 48 to 13 in Retrieval and 16 in Full. Directory listings fell from 22 to zero in both. The model still found the export mapping even though the UI manifest was outside the first six suggestions.
+# What got worse
+Retrieval missed two of the three agent comparisons that V1 had passed. Full missed two workspace questions, as V1 did. All five live partials hit the output cap after the required evidence was available. On simple web lookups Full more than doubled total tokens for the same three successes.
+!grades
+On Full's third workspace attempt, all reference markers were present by turn five. The agent made twelve more calls in later turns. It ended halfway through an ESLint explanation. That attempt alone consumed **183,720 tokens**. Additional checking may be useful, but it didn't get the requested assignments into that answer.
+# What I cannot credit
+In the aggregate, V1 used 28,515 tokens per correct answer, Retrieval 29,200 and Full 33,741. Retrieval cost ₹0.4412 per correct answer, slightly below V1 at ₹0.4515. Full cost ₹0.4891. I divide all charges by the number of correct answers so the price of a miss stays in the calculation.
+Full recorded 255 automatic observations. Neither note tool ran. No notes were injected. No pruning or compaction occurred in the controlled runs. Each matched opening request in Full carried 315 extra provider input tokens from the note schemas. The extra correct answer over Retrieval cannot establish a memory benefit.
+!detail|Uncertainty and unsuccessful checks|One question accounts for three correlated attempts. Resampling eight task clusters 10,000 times gave a 95% interval from −12.5 to +25 percentage points for Full minus Retrieval. The historical provider run was four days earlier. A separate preflight recorded 22 of 25 tests passing, with three unresolved Orbit subprocess failures. The planned expanded suite and stress arm have no live results here. Offline replay can test the plumbing but cannot generate new performance evidence.
+# Which experiments actually ran?
+Before the live comparison, I exercised the new tools with recorded V1 responses. All 24 replays matched the original 95 turns and 303 calls. I also tried the same nine longer traces with smaller budgets.
+!table|Offline budget~Trials pruned~Trials compacted~Budget stops|32,000~0/9~0/9~0/9|18,000~6/9~1/9~0/9|16,000~8/9~5/9~0/9|14,000~7/9~6/9~2/9|12,000~9/9~6/9~3/9|10,000~6/9~5/9~9/9
+The edit counts describe requests actually sent to a mock. A trial can send an edited request and later stop. Replaying an old decision after its supporting text has disappeared tells me nothing about whether a live model would have made that decision.
+!explore
+!end|Retrieval improved coverage. Retrieval alone had the lowest cost per correct answer.|Eight short questions never exercised the compactor.|A much broader terminal request exposed the gap.
+
+@context-engineering/expensive-session|One prompt, almost 200,000 tokens|I asked Orbit to count every file, explain each file’s responsibility and identify three bugs that were still open. It spent 66.51 seconds and never finished the count.
+# What I asked
+> how mnay files are in this folder and what each files are responsible for ? also find 3 bugs which are not fixed yet
+That is the original wording, typo included. I asked it from the context-engineering repository. Unlike the benchmark, this was an interactive task against my working project. I had combined a census, an architecture review and a bug investigation in one request.
+!session
+The figures describe the first prompt as recorded in my December 27 session analysis. The saved conversation now includes a follow-up. I verified the original prompt and reply in that file. Its current aggregate counters cover both prompts, so I cannot use them as an independent measurement of the first one.
+# Counting is a surprisingly precise requirement
+The reply mentioned 77 indexed text files. That number describes a filtered view. An index can skip hidden files, logs, dependencies and binary assets. A top-level listing only shows one directory. I hadn't defined whether generated files, ignored paths or every file on disk should count.
+The model spent several turns talking about verifying hints against directory listings. It confirmed some responsibilities but left shared packages unchecked. It also reported two code-level candidates and a fragile prompt rewrite. It explicitly qualified the last as a maintenance risk. A source inspection alone could not establish the issue status of all three.
+> I could not fully answer either question. Many file reads came back `omitted: true`, and I never completed a recursive file count, so I can't give a verified total or a responsibility for every file.
+# What the counter really told me
+The average request processed about 16,935 input tokens. The final occupancy was 28,499, including output. Neither number tells me the peak across the session. The terminal stream includes intermediate messages too, so the output counter is not the size of the final paragraph.
+!detail|Why the exact trace is missing|The interactive path skips the normal file recorder. It saves visible dialogue, notes and aggregate usage. My benchmark adapter separately captures individual calls. I cannot transplant its timing or pruning data into this session. The number of repeated reads, discarded tokens, full compactions and the session charge are not recorded in the first-prompt evidence.
+!end|A useful admission of uncertainty can still be a task failure.|How did 198,074 tokens fit through a 32,000-token budget?|I followed the two counters in the terminal code.
+
+@context-engineering/token-consumption|A window is different from a running total|Orbit showed 89% context usage after processing almost 200,000 tokens. The two displays answer different questions.
+# One request at a time
+A token is a unit the model uses to process text. Its size varies with the text and tokenizer. The input includes the question, system instructions, tool definitions, history and results available for that particular request. Output includes generated text and tool requests as reported by the provider.
+I set a local working budget of 32,000 tokens. This is a harness decision. The provider may support a different maximum. The terminal displays the last request's input plus output divided by that local budget. In the original session, 28,499 divided by 32,000 gives **89.06%**.
+!code|src/orbit/session.ts · account|u.used = input + usage.output_tokens;\nu.input = (u.input ?? 0) + input;\nu.cached = (u.cached ?? 0) + read;\nu.output = (u.output ?? 0) + usage.output_tokens;
+One line replaces a value. The others add to previous values. The cumulative billable workload can keep growing even if occupancy levels off.
+# Try sending the history again
+I built a small simulation to isolate that effect. Each response and its next batch of results become material for another request. Watch the same early history contribute to the running total more than once.
+!sim
+The simulation deliberately uses round numbers. Individual input, output and history sizes for the December session are unavailable. Its actual total is simply **186,282 input + 11,792 output = 198,074 tokens**. The average is 186,282 divided by eleven. No single request needs to contain the entire sum.
+# Where caching fits
+Orbit can mark a stable prefix for prompt caching before appending changing navigation hints. If the provider reuses a prefix, it can affect how repeated input is charged or processed. Those tokens still occupy context. Orbit adds ordinary input, cache reads and cache writes when counting input.
+The first-prompt analysis showed zero cache-read tokens. I can't infer an unreported provider optimization from that. I also can't calculate a rupee cost by borrowing the benchmark's tariff for this session.
+!detail|A measured example instead of a simulation|The archived web lookup sent 1,073 and then 1,442 input tokens. The two responses used 54 and 60 tokens. Total processing was 2,629 tokens while the final request occupied only 1,502. The explorer exposes the recorded pairs for every scored task.
+!end|An occupancy gauge cannot tell me how much work I have repeated.|Even a single request can eventually outgrow the budget.|I opened the code that decides which history gets through.
+
+@context-engineering/context-manager|Inside my ContextManager|Before each model call I have to make one decision with consequences for the next one. Which parts of the conversation can I afford to send again?
+# Two versions of the conversation
+The raw transcript lives in AgentState for the current task. My manager starts from a copy. It prepares the last user message, including a map, ranked paths and recent session data when notes exist. Then it adds system text and tool definitions and asks the budget code to fit that request.
+!code|src/ContextManager/manager.ts|const messages = structuredClone(this.state.messages);
+!flow|From state to a prepared request|Raw messages → Clone → Append hints → Add schemas → Estimate → Fit copy|The original messages stay in memory. The model only sees the prepared version.
+This makes the full transcript available for inspection during the run. It also means I rebuild the copy on each turn. An omission from a request does not delete the result from AgentState.
+# The input allowance
+!code|src/ContextManager/budget.ts|return Math.ceil(Buffer.byteLength(JSON.stringify(request), "utf8") / 3);
+This estimate counts serialized bytes, including JSON overhead. It cannot know the exact provider tokenization. In Full it underestimated input by about 489 tokens on average. The largest prepared estimate in the benchmark was 26,394 against an allowance of 26,880.
+!budget
+# First remove recoverable text
+I scan older result batches. I skip errors, results that can't be retrieved again, results shorter than 512 JavaScript string units and IDs cited by notes. The latest exchange stays intact. I re-estimate after a batch, so several results may disappear together.
+!prune
+The location survives. An exact script value or a subtle condition inside the file disappears. A reference makes recovery possible, but the agent still has to decide to use it.
+# Then remove entire exchanges
+!flow|Decision path when the input is too large|Estimate → Prune old results → Recheck → Compact pairs → Recheck → Budget stop|At any successful check I send the prepared copy immediately. The stop applies only if it still cannot fit.
+If pruning falls short, I remove an older assistant message together with its result message. The digest includes IDs, tool names, a location, success or error and up to 100 initial characters per result. Each entry is capped at 220 characters. The newest six digest entries survive. No separate model writes a summary.
+I preserve the current task and latest exchange. If they still cannot fit, the agent stops with context_budget. This protects the tool protocol, although it cannot guarantee that a relevant fact survives.
+!img|image3.png|Original context sketch|The drawing separates agent state, the budget manager and repository index. Its note about local truncation matches the implemented digest.
+!end|Fitting a request and preserving an answer are different objectives.|What happens when the agent needs a fact that was just pruned?|I compared the saved reply with the omission mechanism.
+
+@context-engineering/failure-analysis|When saving context creates more work|The most useful sentence in the session was a progress update. Orbit said it needed to read files it had already tried to inspect.
+# A clue in the transcript
+> Several earlier reads came back `omitted`, so I'm re-reading those files and the registry before I call anything a bug.
+Later it named web.ts, orbit.ts and the Rust agent.rs. These statements confirm an intention to retrieve earlier evidence again. The omitted marker is strong evidence of pruning because my budget code emits that shape. It is not a record of which calls actually ran.
+!cycle
+# What the evidence supports
+!table|Claim~Evidence|Incomplete inventory~Explicit final answer|Earlier omissions~Reported repeatedly in visible text|Recovery attempts~Announced by the agent|Saved notes~0 in first-prompt analysis|Completed duplicate reads~Not recorded|Exchanges compacted~Not recorded|Tokens removed~Not recorded
+The processing cost of an early read includes every later request that carries it. Removing the text can reduce the next request. If the model asks for the same file again, I pay for the new tool call, the next input and potentially several more transmissions. My counters do not isolate how much that cycle contributed here.
+# What else went wrong?
+**Task scope.** A complete inventory needs a definition of the files in scope and a way to prove coverage. The index is intentionally selective. The agent tried to reconcile directory counts with the map instead of maintaining a verified inventory.
+**Navigation.** The model repeatedly described generated hints as user-supplied leads. I append them to the last user message. That placement may have encouraged repeated verification. I would need a controlled comparison to establish the effect.
+**Progress.** Automatic observations record locations. A file's responsibility and a confirmed bug are conclusions. Without a saved note or explicit task ledger, the model has to recover those conclusions from whatever context survives.
+!detail|Why I cannot blame compaction|None of the 48 controlled trials pruned or compacted anything. The interactive transcript is a different workload and lacks the per-turn budget reports. A digest would require the second stage of fitting. Seeing omitted metadata alone cannot establish that the second stage ran.
+# A better question
+I originally measured whether a file could be found. Now I also need to ask whether the agent can use a verified fact ten turns after it sees it, and what that delay costs. Those are separate tests of retrieval and retention.
+!end|Saving tokens on one request might increase work across the task.|I have no measurement of re-reading cost for this session.|I would instrument the working set before changing the memory policy.
+
+@v3/proposed-architecture|Orbit V3 — Designing for context efficiency|Proposed work. I want to preserve a useful answer to “what have I verified?” even after the underlying tool output leaves the request.
+# Measure the loss first
+I would start with per-request telemetry in the terminal path. The benchmark already measures many of these fields. The missing link is a durable, privacy-conscious record for the interactive path where the expensive session happened.
+!table|Proposed record~Question it answers|Raw and prepared estimates~How much did fitting change?|System, schemas, results, hints and memory~Which components dominate?|Pruned IDs and compacted pairs~Which sources left the request?|Repeated ranges and evidence references~Was a lost fact recovered?|Actual input, output and cache tokens~How accurate was the estimate?|Completed and remaining subtasks~Did another turn advance the task?
+I would store counts and scoped identifiers by default. Raw file bodies and full prompts can contain private data. A richer trace should require an explicit choice, have a retention period and measure its own runtime overhead.
+# Three stores with different jobs
+!vthree
+The raw transcript is my record of what happened. A structured working memory would retain verified findings, file responsibilities, completed work, important decisions and unresolved questions. Each finding would point to a source range and revision. The existing index already holds text, symbols and paths. I would add a scoped inventory and explicit import, export and dependency links outside the model input.
+!detail|A proposed memory entry|A record could say that the UI package maps subpaths to TSX files, cite the exact manifest range and list the revision it describes. A file change would invalidate it. A saved interpretation could be wrong even when its source is real, so quoted facts and conclusions should be distinct.
+# Keep evidence recoverable
+Before removing an exchange, I would check whether an unfinished requirement depends on it. I could retain a short verified excerpt with a reference, or schedule a targeted read before making the claim. Keeping too many excerpts leaves no room for new work. Keeping an incorrect summary could make a later error harder to detect.
+I would also test a warning on identical reads, hints only when rankings change, and a visible progress list. A warning must allow a legitimate reread after an edit or omission. A smaller map might hide an important alternate path. A progress list can become stale.
+# Answer before elaborating
+The benchmark also points to a simpler intervention. I would put the requested facts first and test one bounded continuation after a capped answer. A continuation can repeat earlier text and cost another request. It needs a separate experiment from memory changes.
+!end|The V2 trace gives me hypotheses I can test separately.|I do not know whether structured memory repays its own input cost.|I need a control that differs only in measurement.
+
+@v3/evaluation-plan|How I will evaluate V3|Experiment design only. I would keep a change only if the agent can still answer correctly and the whole task becomes more efficient.
+# Start with a measurement control
+I would freeze the target, questions, reference passages, scoring criteria and model settings before reading any responses. The earlier archive remains useful history, but I would run a fresh V2 control alongside each candidate to reduce the effects of changes in routing and service latency.
+!table|Proposed arm~Change from measured V2 control|V2~Existing behavior|Telemetry~Counters only|Memory~Telemetry plus structured findings|Compaction~Telemetry plus evidence-aware removal|Index~Telemetry plus inventory and dependency edges|Combined~All three changes with telemetry
+The first comparison checks whether instrumentation itself changes latency or sends different text. Each single-feature arm would then use the telemetry arm as its reference. The combined arm tests whether changes cooperate or duplicate each other's costs.
+# Force the difficult cases
+I would cross each arm with **16k, 32k and 64k** working budgets, holding the output and safety reserves fixed. My earlier offline calibration at 16k activated compaction in five of nine recorded trajectories. Recorded choices cannot adapt to missing evidence. A live test must give the model a chance to recover it.
+I would keep the eight regression questions, add unseen repositories and include delayed-use tasks. One task would expose a fact early, require unrelated exploration, then ask for the original fact with a citation. Another would change a source between reads to test whether a retained answer gets invalidated.
+# Decide what counts before I start
+!table|Metric~Definition|Strict completion~All required facts correct ÷ valid trials|End-to-end success~Correct ÷ all attempts|Cost per success~All charges ÷ correct answers|Tokens per success~All reported tokens ÷ correct answers|Repeated retrieval rate~Repeated identical successful ranges ÷ successful reads|Retention~Verified early facts still supported after edits ÷ tested facts|Incorrect retained findings~Contradicted retained claims ÷ reviewed retained claims|Tool efficiency~Calls per successful answer including misses|Latency~Median and P95 task wall time
+I would report undefined ratios separately, randomize paired execution order, isolate sessions and review anonymized answers. I would resample by question, then check whether a result depends on one repository. A lower bill with more missing facts would fail the quality check. I would define an acceptable quality margin before collecting results and treat wide intervals as inconclusive.
+!detail|Experiments I would keep separate|I would test selective context injection against full hints, static against adaptive allocation, and explicit caching under separate warm and cold conditions. I would compare completion-first answers and recovery independently. Changing all of them together would make the source of any improvement ambiguous.
+!explore
+!end|The unit I care about is a completed, supported answer.|The V3 hypotheses have no measured results yet.|My next step would be to collect one complete, sanitized interactive trace.
