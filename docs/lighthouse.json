@@ -1,0 +1,53 @@
+{
+  "version": "13.9.1",
+  "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "formFactor": "mobile",
+  "throttling": "simulate",
+  "scores": {
+    "performance": 79,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+  },
+  "metrics": {
+    "first-contentful-paint": "0.8 s",
+    "largest-contentful-paint": "1.8 s",
+    "total-blocking-time": "880 ms",
+    "cumulative-layout-shift": "0",
+    "speed-index": "1.5 s"
+  },
+  "issues": [
+    [
+      "Total Blocking Time",
+      "880 ms"
+    ],
+    [
+      "Max Potential First Input Delay",
+      "580 ms"
+    ],
+    [
+      "Minimize main-thread work",
+      "4.1 s"
+    ],
+    [
+      "Reduce unused JavaScript",
+      "Est savings of 52 KiB"
+    ],
+    [
+      "LCP request discovery",
+      null
+    ],
+    [
+      "Legacy JavaScript",
+      "Est savings of 12 KiB"
+    ],
+    [
+      "Network dependency tree",
+      null
+    ],
+    [
+      "Render-blocking requests",
+      "Est savings of 140 ms"
+    ]
+  ]
+}
