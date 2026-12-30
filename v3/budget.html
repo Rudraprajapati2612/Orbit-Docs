@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><title>Leaving room for the answer — Orbit</title><meta name="description" content="If I fill a 32,000-token window with source code, where will the model put its explanation? That question changed the number I used when deciding whether another file would fit."></head><body>
+<nav class="side"><details open><summary>V3 · Context</summary></details></nav><article data-status="Fixed defaults">
+<div class="kicker">Chapter 18 &nbsp; / &nbsp; V3 · Context</div><h1>Leaving room for the answer</h1><div class="meta">Rudra Prajapati &nbsp; · &nbsp; 2 min read &nbsp; · &nbsp; Fixed defaults</div>
+<p class="lead">If I fill a 32,000-token window with source code, where will the model put its explanation? That question changed the number I used when deciding whether another file would fit.</p>
+<h2 id="one-request-at-a-time">One request at a time<button class="anchor" data-anchor="one-request-at-a-time" aria-label="Copy section link">#</button></h2>
+<p>A token is a piece of encoded text. A common word might be one piece, a long identifier several. The question, tool descriptions, earlier messages and file results all consume input. Generated text and tool calls consume output. They share a window on this request.</p>
+<p>I set aside 4,096 for generation and another 1,024 for estimation error. That leaves 32,000 − 4,096 − 1,024 = 26,880 estimated input tokens. Try raising the reserve while keeping the file contents fixed.</p>
+<figure class="journey" id="budget-lab"></figure>
+<h2 id="why-leave-a-margin">Why leave a margin?<button class="anchor" data-anchor="why-leave-a-margin" aria-label="Copy section link">#</button></h2>
+<p>I can measure serialized UTF-8 bytes locally before sending anything. Orbit estimates roughly one token per three bytes. The provider uses its own encoding and accounting. In the later recovery study a candidate request estimated at 36,807 came back with 42,384 input tokens. A margin buys room for disagreement. It cannot promise that a particular request will fit.</p>
+<details class="walk"><summary>Inside contextConfig · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Read window and caps</li><li>Compute protected output</li><li>Check route ceilings</li><li>Subtract reserve and margin</li><li>Reject nonpositive space</li></ol><figure class="snippet"><figcaption>891ec5f · apps/anthropic/src/ContextManager/config.ts · contextConfig</figcaption><button class="copy" data-code>Copy</button><pre><code>  const reserve = adaptive ? Math.min(output, Math.ceil(window / 8)) : output;
+  if (window &gt; maxWindow || output &gt; maxOutput)
+    throw new RangeError(
+      &quot;Requested budget exceeds confirmed gateway limits for &quot; + MODEL,
+    );
+  if (window &lt;= reserve + margin)
+    throw new RangeError(&quot;No input budget after output and safety reserves&quot;);</code></pre></figure><p>The configuration produces a capacity for fitting. No provider request is needed to detect this error.</p></details>
+<p>The configuration rejects an impossible reserve before execution. An otherwise valid configuration can still fail on a particular input. To see the difference, raise current usage without touching the other controls.</p>
+<p>A larger window might let me carry a dependency lockfile through ten more requests. I would have solved the immediate fit problem while paying for the same distraction ten times. A window measures one delivery. My total measures the whole trip.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>I assumed I could always make space by removing older material. Then I tried to reconstruct a request that never left Orbit.</p></section>
+<a class="ref" href="/sources#journey-3">Evidence and limitations ↗</a><nav class="pager"><a href="../v3/progress.html"><small>← Previous</small>Remembering what is left to do</a><a href="../v3/overflow.html"><small>Next →</small>The fifth request that never left Orbit</a></nav></article></body></html>

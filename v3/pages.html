@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><title>The rest of a tool result — Orbit</title><meta name="description" content="I asked for one search and got hundreds of matches. I could cut the output after the first screen, but what if the only relevant match is the next one? Running the same search again might just reproduce the same first screen."></head><body>
+<nav class="side"><details open><summary>V3 · Completion</summary></details></nav><article data-status="Committed · line mode optional">
+<div class="kicker">Chapter 24 &nbsp; / &nbsp; V3 · Completion</div><h1>The rest of a tool result</h1><div class="meta">Rudra Prajapati &nbsp; · &nbsp; 2 min read &nbsp; · &nbsp; Committed · line mode optional</div>
+<p class="lead">I asked for one search and got hundreds of matches. I could cut the output after the first screen, but what if the only relevant match is the next one? Running the same search again might just reproduce the same first screen.</p>
+<h2 id="give-the-cut-an-address">Give the cut an address<button class="anchor" data-anchor="give-the-cut-an-address" aria-label="Copy section link">#</button></h2>
+<p>A page is a piece of the result. A cursor tells me where to begin the next piece. I use different addresses for source files and for output that already exists. Try finding the expiry check without requesting the whole file.</p>
+<figure class="journey" id="pages-lab"></figure>
+<p>The ordinary read_file offset counts UTF-16 code units from zero. The limit defaults to 12,000 units and accepts 2 through 12,000. Follow metadata.nextOffset. With ORBIT_LINE_READS=1 the line reader starts at one, preserves whole lines and allows unit utf16. Default line pages target 2,000 estimated tokens, explicit ranges 4,000, subject to the batch allowance. A single enormous line can defeat that approach.</p>
+<h2 id="a-command-is-different">A command is different<button class="anchor" data-anchor="a-command-is-different" aria-label="Copy section link">#</button></h2>
+<details class="walk"><summary>Inside outputTool.execute · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Receive ID and offset</li><li>Look up captured text</li><li>Validate position</li><li>Reject split characters</li><li>Return remaining text</li></ol><figure class="snippet"><figcaption>891ec5f · apps/anthropic/src/ContextManager/batch.ts · outputTool.execute</figcaption><button class="copy" data-code>Copy</button><pre><code>    async execute({ id, offset }) {
+      const text = outputs.get(id);
+      if (
+        text === undefined ||
+        offset &gt; text.length ||
+        boundary(text, offset) !== offset
+      )
+        throw Error(&quot;Unknown result cursor&quot;);
+      return text.slice(offset);
+    },
+  });</code></pre></figure><p>The operation reads task memory. It cannot repeat the original command.</p></details>
+<p>The task owns a map of captured strings. The returned ID selects the string. The offset must be valid and must avoid splitting a surrogate pair, the two units that can encode one character. The tool returns the suffix. The next batch can cut it again. This matters for a command that changes files. Continuing its captured output must never execute it twice.</p>
+<p>Orbit budgets for all result wrappers and minimum deliveries before sharing spare bytes. Smaller results can free space for larger ones. A partial file gets another read_file instruction in the active units. Other cuts use read_tool_output. Open cursors can survive a reset. Anything lost before capture is still lost.</p>
+<p>Small pages cost extra round trips. Repeating the same pages can push Orbit toward synthesis. There’s no promise that every remaining page gets inspected.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>Tool cursors solve a cut in stored text. What happens when the missing words haven’t been generated yet?</p></section>
+<a class="ref" href="/sources#journey-3">Evidence and limitations ↗</a><nav class="pager"><a href="../v3/allocation.html"><small>← Previous</small>How much can I let the model write?</a><a href="../v3/continuation.html"><small>Next →</small>When the answer stops mid-sentence</a></nav></article></body></html>

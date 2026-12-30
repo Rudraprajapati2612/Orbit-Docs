@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><title>Teaching Orbit when to stop — Orbit</title><meta name="description" content="When I have enough information to answer, another search feels cheap. One more search can also use my last chance to write the answer. I needed a decision point between collecting evidence and asking for more."></head><body>
+<nav class="side"><details open><summary>V3 · Completion</summary></details></nav><article data-status="Committed · policy and loop">
+<div class="kicker">Chapter 26 &nbsp; / &nbsp; V3 · Completion</div><h1>Teaching Orbit when to stop</h1><div class="meta">Rudra Prajapati &nbsp; · &nbsp; 2 min read &nbsp; · &nbsp; Committed · policy and loop</div>
+<p class="lead">When I have enough information to answer, another search feels cheap. One more search can also use my last chance to write the answer. I needed a decision point between collecting evidence and asking for more.</p>
+<h2 id="follow-the-decision">Follow the decision<button class="anchor" data-anchor="follow-the-decision" aria-label="Copy section link">#</button></h2>
+<p>Exploration finds candidate paths. Investigation tests a specific idea. Tool execution produces observations. Synthesis turns those observations into an answer. Those are jobs in the investigation. Orbit doesn’t need a separate runtime state for each job.</p>
+<figure class="journey" id="synthesis-lab"></figure>
+<details class="walk"><summary>Inside History.record · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Order completed results</li><li>Check for novel pages</li><li>Read progress snapshot</li><li>Check readiness, repetition and turn</li><li>Set next phase and tool policy</li></ol><figure class="snippet"><figcaption>891ec5f · apps/anthropic/src/ContextManager/history.ts · History.record</figcaption><button class="copy" data-code>Copy</button><pre><code>    const ready =
+      progress.phase === &quot;synthesizing&quot; &amp;&amp;
+      progress.items.length &gt; 0 &amp;&amp;
+      !ordered.some((r) =&gt; r.isError) &amp;&amp;
+      !progress.items.some(
+        (item) =&gt;
+          item.stale || item.status === &quot;pending&quot; || item.status === &quot;blocker&quot;,
+      );
+    if (final || this.repeated &gt;= 2 || ready) {
+      s.phase = &quot;synthesis&quot;;</code></pre></figure><p>The readiness gate is only one way to enter synthesis. The next request carries the policy.</p></details>
+<p>After ordering results, I check each file’s path, range and content digest. A batch counts as repeated if it contains file reads and none is new. A novel page or no file reads breaks the streak. I also take a snapshot of progress.</p>
+<p>Readiness needs a synthesizing plan with at least one item, no error in this batch and no stale, pending or blocker item. Findings and decisions can qualify. This checks the reported plan. It cannot detect an omitted requirement.</p>
+<h2 id="three-ways-through-the-gate">Three ways through the gate<button class="anchor" data-anchor="three-ways-through-the-gate" aria-label="Copy section link">#</button></h2>
+<p>A ready plan, two consecutive repeated batches or the batch before the last turn can each force synthesis. The latter two can override incomplete progress. A single repeat or a previous input estimate at least 80% of the watermark can instead prompt a coverage check. The second repeat can also initiate recovery.</p>
+<p>The next synthesis request uses tool_choice none. The local loop rejects attempted actions in that phase. The model can also finish normally earlier. If evidence is missing I ask it to disclose gaps. I cannot force it to recognize every gap.</p>
+<p>In the six live comparison runs, the candidate never entered dedicated synthesis before cutoff. A scripted offline case did avoid a redundant read. Those observations answer different questions.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>To know which route a real run took, I needed more than its last paragraph.</p></section>
+<a class="ref" href="/sources#journey-3">Evidence and limitations ↗</a><nav class="pager"><a href="../v3/continuation.html"><small>← Previous</small>When the answer stops mid-sentence</a><a href="../v3/telemetry.html"><small>Next →</small>What the terminal couldn’t tell me</a></nav></article></body></html>

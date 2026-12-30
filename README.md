@@ -1,6 +1,6 @@
 # Orbit Journey
 
-Rudra Prajapati’s engineering journal about building a coding agent from scratch. All 13 chapters, the cover, the benchmark explorer and the evidence index are statically generated Next.js App Router pages. V3 is proposed work. The website does not execute the agent or contact a model provider.
+Rudra Prajapati’s engineering journal about building a coding agent from scratch. All 31 chapters, the cover, the benchmark explorer and the evidence index are statically generated Next.js App Router pages. Chapters 12–13 preserve the V3 proposal. Chapters 14–31 follow the audit, implementation through 406944d, runtime integration and open experiments. The numeric projections in data/traces.json are reviewed inputs for the request timelines. The website does not execute the agent or contact a model provider.
 
 [Route migration and content parity](docs/migration.md) · [Desktop and mobile screenshots](docs/screenshots/) · [Lighthouse report](docs/lighthouse.json) · [Evidence map](sources.md)
 

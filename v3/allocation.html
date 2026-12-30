@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><title>How much can I let the model write? — Orbit</title><meta name="description" content="Explaining a single function needs little space. Tracing a repository-wide bug might require hundreds of lines of input and a short verdict. A long implementation report reverses that balance. My fixed reservation treated all three alike."></head><body>
+<nav class="side"><details open><summary>V3 · Allocation</summary></details></nav><article data-status="Adaptive mode · opt in">
+<div class="kicker">Chapter 23 &nbsp; / &nbsp; V3 · Allocation</div><h1>How much can I let the model write?</h1><div class="meta">Rudra Prajapati &nbsp; · &nbsp; 2 min read &nbsp; · &nbsp; Adaptive mode · opt in</div>
+<p class="lead">Explaining a single function needs little space. Tracing a repository-wide bug might require hundreds of lines of input and a short verdict. A long implementation report reverses that balance. My fixed reservation treated all three alike.</p>
+<h2 id="two-different-promises">Two different promises<button class="anchor" data-anchor="two-different-promises" aria-label="Copy section link">#</button></h2>
+<p>I need to protect enough space for an answer while fitting the prompt. Later, once I know the prompt size, I can offer more of the spare space to generation. The allocator uses the measured request size. It doesn’t classify the task from its wording.</p>
+<figure class="journey" id="allocation-lab"></figure>
+<details class="walk"><summary>Inside requestOutput · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Estimate input</li><li>Find unused input room</li><li>Add spare room to reserve</li><li>Clamp to configured maximum</li><li>Set request output ceiling</li></ol><figure class="snippet"><figcaption>891ec5f · apps/anthropic/src/ContextManager/config.ts · requestOutput</figcaption><button class="copy" data-code>Copy</button><pre><code>export function requestOutput(
+  config: ContextConfig,
+  estimatedInput: number,
+  inputLimit = config.input,
+) {
+  return Math.min(
+    config.output,
+    config.reserve + Math.max(0, inputLimit - estimatedInput),
+  );
+}</code></pre></figure><p>This returns a maximum. A short answer can stop far below it.</p></details>
+<p>In fixed mode the reserve equals the output cap. In adaptive mode I protect the smaller of that cap and one eighth of the window rounded up. The default adaptive safety margin is one thirty-second rounded up. Input capacity is window minus reserve minus margin. I add unused input room to the reserve and clamp the result to the output cap. The local streaming adapter checks again after preparing the outgoing request.</p>
+<h2 id="what-i-actually-verified">What I actually verified<button class="anchor" data-anchor="what-i-actually-verified" aria-label="Copy section link">#</button></h2>
+<div class="scroll"><table><tr><th>Setting</th><th>V2 and current defaults</th><th>Operator option</th></tr><tr><td>Window</td><td>32,000</td><td>1,000,000 catalog entry</td></tr><tr><td>Output</td><td>4,096</td><td>128,000 accepted parameter</td></tr><tr><td>Margin</td><td>1,024</td><td>Explicit or adaptive</td></tr></table></div>
+<p>The early P1 notes used a hyphenated model ID. Current config uses anthropic/claude-haiku-5.5. I can’t transfer limits between aliases. On December 29 a tiny probe with max_tokens set to 128,000 generated four tokens. Sustained output, streaming at that size and a full million-token request remain unverified.</p>
+<details><summary>How configuration wins</summary><p>ORBIT_BUDGET_MODE defaults to fixed. Adaptive requires ORBIT_VERIFIED_ROUTE matching the exact gateway Messages route and model, plus positive ORBIT_VERIFIED_WINDOW and ORBIT_VERIFIED_OUTPUT. Missing confirmation fails. AGENT_BUDGET and ORBIT_OUTPUT_TOKENS override presets within the ceilings. ORBIT_SAFETY_MARGIN overrides the margin. Fixed expansion flags request 65,536 and 8,192 subject to verified limits. Invalid or impossible values throw. The local gateway-limits helper only reads metadata.</p></details>
+<section class="end"><h2 id="lessons">What I learned</h2><p>Unused capacity can buy a longer answer. Filling that capacity with a single tool dump defeats the purpose.</p></section>
+<a class="ref" href="/sources#journey-4">Evidence and limitations ↗</a><nav class="pager"><a href="../v3/cache.html"><small>← Previous</small>Why I added prompt caching</a><a href="../v3/pages.html"><small>Next →</small>The rest of a tool result</a></nav></article></body></html>

@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><title>Clearing the desk without losing the case — Orbit</title><meta name="description" content="My desk has room for one more sheet. I could tear the bottom off the next report. Or I could put away the old folders, leave myself a handover note and keep the last few sheets together. The difficult part is deciding what belongs on that note."></head><body>
+<nav class="side"><details open><summary>V3 · Context</summary></details></nav><article data-status="Committed · default">
+<div class="kicker">Chapter 20 &nbsp; / &nbsp; V3 · Context</div><h1>Clearing the desk without losing the case</h1><div class="meta">Rudra Prajapati &nbsp; · &nbsp; 3 min read &nbsp; · &nbsp; Committed · default</div>
+<p class="lead">My desk has room for one more sheet. I could tear the bottom off the next report. Or I could put away the old folders, leave myself a handover note and keep the last few sheets together. The difficult part is deciding what belongs on that note.</p>
+<h2 id="leave-room-before-the-hard-limit">Leave room before the hard limit<button class="anchor" data-anchor="leave-room-before-the-hard-limit" aria-label="Copy section link">#</button></h2>
+<p>The first sliding history in b02a52c changed how I carried earlier requests forward. The later allocator and recovery work in 2ace574 added a way to resume with a smaller history. I start with the last sent prefix and measure the assistant reply, the empty result wrappers and any instruction to finish. Only the remaining space can go to tool bodies.</p>
+<p>With resets left, my target is 90% of available input, typically 24,192. If the minimum batch won’t fit, I can start a checkpoint. The second consecutive repeated page batch can also trigger one. Crossing a gauge percentage alone doesn’t schedule a reset.</p>
+<figure class="journey" id="checkpoint-lab"></figure>
+<h2 id="what-survives-the-move">What survives the move?<button class="anchor" data-anchor="what-survives-the-move" aria-label="Copy section link">#</button></h2>
+<p>I start again with the original objective. I can add requirements, progress, open cursors, ranges, evidence references and bounded excerpts. The checkpoint warns that a range records execution and a finding is unverified. It points to the catalog even when individual entries won’t fit.</p>
+<details class="walk"><summary>Inside History.windowLimit · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Measure checkpoint base</li><li>Reserve detail room</li><li>Calculate recent history ceiling</li><li>Take the tighter limit</li><li>Admit complete recent pairs</li></ol><figure class="snippet"><figcaption>891ec5f · apps/anthropic/src/ContextManager/history.ts · History.windowLimit</figcaption><button class="copy" data-code>Copy</button><pre><code>  private windowLimit(request: RequestContext) {
+    const base = this.measure(request);
+    const reserve = Math.min(4000, Math.floor(this.available * 0.1));
+    return Math.min(
+      base + Math.floor(this.available * 0.22),
+      this.watermark - reserve,
+    );
+  }</code></pre></figure><p>This function returns a size limit. The reset loop uses it before filling the checkpoint with details.</p></details>
+<p>I reserve the smaller of 10% of available input and 4,000 tokens for detail when admitting recent exchanges. The window can grow by at most 22% of available input beyond its base, and must stay below the watermark minus that reserve. Those are ceilings and planning allowances. Actual detail rows use remaining room, bounded separately by 12,000 serialized bytes.</p>
+<p>I work backwards through complete pairs until a pair won’t fit or I reach a previous boundary, invalid evidence or a duplicate pointer. I can fall back to the checkpoint alone and leave cursors at the first undelivered position.</p>
+<h2 id="which-kind-of-forgetting">Which kind of forgetting?<button class="anchor" data-anchor="which-kind-of-forgetting" aria-label="Copy section link">#</button></h2>
+<p>Truncation cuts a tail. Masking swaps a body for metadata. Pruning removes lower-priority material. V2 compaction also summarized removed exchanges with a short digest. A sliding window keeps a recent continuous slice. Checkpoint recovery combines that slice with explicit state, without asking a second model to rewrite history.</p>
+<p>Resets spend space and can lose a decisive detail. Revisiting the same large exchange adds latency. After three resets by default, Orbit uses the full input allowance. A request that still won’t fit stops locally.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>Recovering a smaller history leaves a harder question. Which evidence deserves the limited space?</p></section>
+<a class="ref" href="/sources#journey-3">Evidence and limitations ↗</a><nav class="pager"><a href="../v3/overflow.html"><small>← Previous</small>The fifth request that never left Orbit</a><a href="../v3/selection.html"><small>Next →</small>Which evidence earns its space?</a></nav></article></body></html>

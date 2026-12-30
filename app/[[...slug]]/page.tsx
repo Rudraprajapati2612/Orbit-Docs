@@ -8,6 +8,7 @@ import { Chapters } from "@/components/Shell";
 import { Reader, Toc } from "@/components/Reader";
 import { Orbit } from "@/components/Orbit";
 import { Lab } from "@/components/Labs";
+import { Journey } from "@/components/Journey";
 import { Explorer } from "@/components/Deferred";
 type Props = { params: Promise<{ slug?: string[] }> };
 export const dynamicParams = false;
@@ -44,6 +45,7 @@ export default async function Journal(props: Props) {
             <Orbit svg={readFileSync("data/plate.svg", "utf8")} />
           </section>
         );
+      if (cls === "journey") return <Journey key={id} id={id} />;
       if (cls === "filters") return <Explorer key={i} />;
       if (id === "results") return null;
       if (["sim", "budget", "pruning", "cycle"].includes(cls))

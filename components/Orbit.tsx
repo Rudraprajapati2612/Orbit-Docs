@@ -11,7 +11,7 @@ const concepts = [
   ["Evaluation", 7, 1, -176],
   ["Context", 10, 1, -176],
   ["Tools", 6, 3, 155],
-  ["Memory · Proposed", 12, 3, 155],
+  ["Memory", 16, 3, 155],
 ] as const;
 const Artwork = memo(function Artwork({ svg }: { svg: string }) {
   return <div dangerouslySetInnerHTML={{ __html: svg }} />;

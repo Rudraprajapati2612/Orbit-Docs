@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><title>Which evidence earns its space? — Orbit</title><meta name="description" content="I’m debugging authentication. An error points to a timeout. I have the validator, a database setting, the error itself, yesterday’s search results, a stylesheet and a very large lockfile. Sorting by size alone might remove the only implementation I need."></head><body>
+<nav class="side"><details open><summary>V3 · Allocation</summary></details></nav><article data-status="P1 · optional">
+<div class="kicker">Chapter 21 &nbsp; / &nbsp; V3 · Allocation</div><h1>Which evidence earns its space?</h1><div class="meta">Rudra Prajapati &nbsp; · &nbsp; 3 min read &nbsp; · &nbsp; P1 · optional</div>
+<p class="lead">I’m debugging authentication. An error points to a timeout. I have the validator, a database setting, the error itself, yesterday’s search results, a stylesheet and a very large lockfile. Sorting by size alone might remove the only implementation I need.</p>
+<h2 id="putting-a-price-on-a-guess">Putting a price on a guess<button class="anchor" data-anchor="putting-a-price-on-a-guess" aria-label="Copy section link">#</button></h2>
+<p>P1 introduced configurable selection in a818c31. I can score a result by clues in the task and observations. A linked claim adds 70. A task match adds 40 by default, a candidate path 16 and a recent source 8. A failed verification during an investigation can be useful evidence.</p>
+<figure class="journey" id="selection-lab"></figure>
+<details class="walk"><summary>Inside rankResult · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Check validity</li><li>Sum matching signals</li><li>Reward qualifying repeated use</li><li>Subtract size penalty</li><li>Return score and reasons</li></ol><figure class="snippet"><figcaption>891ec5f · apps/anthropic/src/ContextManager/assembler.ts · rankResult</figcaption><button class="copy" data-code>Copy</button><pre><code>  if (e.restores &amp;&amp; age &lt;= 1) add(30, &quot;recent restoration&quot;);
+  if (score &gt;= 16 &amp;&amp; e.reads &gt; 1) add(Math.min(6, e.reads * 2), &quot;repeat&quot;);
+  add(
+    -Math.min(
+      18,
+      Math.floor(Math.log2(1 + e.tokens / 256) * config.costWeight),
+    ),
+    &quot;token cost&quot;,
+  );
+  return { score, signals };</code></pre></figure><p>The result includes the reasons as well as the score. The caller decides which parts of a message may change.</p></details>
+<p>The score is the sum of matching signals minus min(18, floor(log₂(1 + estimated tokens / 256) × cost weight)). The weight defaults to 3. Doubling a large result adds roughly three points of penalty until the cap. An invalid result gets −100 directly.</p>
+<details><summary>Other signals and thresholds</summary><p>Inventory +36, structure +26, verification +38, error or fresh check +16, source locations +20, follow-up finding +20 and remote evidence +22 apply under their respective conditions. Age in turns up to two adds 9 − 3 × age. A restore within one turn adds 30. Above or at 16 before cost, repeated reads can add twice their count up to six. The relevance threshold after cost is 16.</p></details>
+<h2 id="where-the-ranking-stops">Where the ranking stops<button class="anchor" data-anchor="where-the-ranking-stops" aria-label="Copy section link">#</button></h2>
+<p>ORBIT_RELEVANCE=1 or ORBIT_DYNAMIC_CONTEXT=1 selects the richer ranker. Both default off. Otherwise the evidence store supplies its simpler rank. Dynamic assembly can exclude older groups or replace low-scoring retrievable bodies. Errors and non-retrievable results have special protection. The newest group stays together. Groups with opaque assistant blocks resist removal as a unit.</p>
+<p>The full fitter can mask low-ranked results first. Once the running history has a sent prefix, Orbit assembles the new suffix. It doesn’t continually sort all old messages. Checkpoint excerpts also use the evidence store’s rank. That distinction matters when testing these switches.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>A rare dependency bug might live in the lockfile I discarded. For the text I keep, can I avoid processing the same beginning again?</p></section>
+<a class="ref" href="/sources#journey-1">Evidence and limitations ↗</a><nav class="pager"><a href="../v3/checkpoint.html"><small>← Previous</small>Clearing the desk without losing the case</a><a href="../v3/cache.html"><small>Next →</small>Why I added prompt caching</a></nav></article></body></html>

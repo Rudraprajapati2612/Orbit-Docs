@@ -65,11 +65,9 @@ for (const [order, file] of files.entries()) {
     file,
     group,
     headings,
-    status: group.includes("V3")
-      ? "Proposed"
-      : group
-        ? "Documented"
-        : "Reference",
+    status:
+      $("article").attr("data-status") ||
+      (group.includes("V3") ? "Proposed" : group ? "Documented" : "Reference"),
     previous: order ? clean(files[order - 1]) : null,
     next: files[order + 1] ? clean(files[order + 1]) : null,
     assets: root
@@ -143,7 +141,18 @@ for (const [order, file] of files.entries()) {
     }
     if (node.hasClass("contents")) {
       node.find(".timeline details").each((i, item) => {
-        const related = [[1], [3, 4], [5, 6, 10], [7, 8, 11], [12, 13]][i];
+        const related = [
+          [1],
+          [3, 4],
+          [5, 6, 10],
+          [7, 8, 11],
+          [12, 13],
+          [14, 15],
+          [16],
+          [21, 19],
+          [17, 25, 28],
+          [29, 30, 31],
+        ][i];
         const first = load(read(files[related[0]]));
         $(item).append(
           $('<small class="lesson"></small>').text(
@@ -156,7 +165,9 @@ for (const [order, file] of files.entries()) {
             $('<a class="related"></a>')
               .attr("href", clean(files[n]))
               .text(
-                (n >= 12 ? "Proposal · " : "") + target("h1").text() + " ↗",
+                (n >= 12 && n <= 13 ? "Proposal · " : "") +
+                  target("h1").text() +
+                  " ↗",
               ),
           );
         }

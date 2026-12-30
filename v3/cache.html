@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><title>Why I added prompt caching — Orbit</title><meta name="description" content="If the instructions, tools and earlier conversation haven’t changed, why pay to process the beginning again? I wanted to know whether the provider could reuse work across calls even when Orbit still needed every word."></head><body>
+<nav class="side"><details open><summary>V3 · Allocation</summary></details></nav><article data-status="Committed · default in Orbit">
+<div class="kicker">Chapter 22 &nbsp; / &nbsp; V3 · Allocation</div><h1>Why I added prompt caching</h1><div class="meta">Rudra Prajapati &nbsp; · &nbsp; 2 min read &nbsp; · &nbsp; Committed · default in Orbit</div>
+<p class="lead">If the instructions, tools and earlier conversation haven’t changed, why pay to process the beginning again? I wanted to know whether the provider could reuse work across calls even when Orbit still needed every word.</p>
+<h2 id="find-the-shared-beginning">Find the shared beginning<button class="anchor" data-anchor="find-the-shared-beginning" aria-label="Copy section link">#</button></h2>
+<p>Imagine bookmarking the last identical page of two drafts. You can reuse the work through that page, then read the changes. Edit the opening paragraph and you can’t rely on the old bookmark. A cacheable prefix is the identical beginning of a request.</p>
+<figure class="journey" id="cache-lab"></figure>
+<details class="walk"><summary>Inside ContextManager.build · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Build system instructions</li><li>Check cache setting</li><li>Mark stable system block</li><li>Add task breakpoint if eligible</li><li>Append results without rewriting prefix</li></ol><figure class="snippet"><figcaption>891ec5f · apps/anthropic/src/ContextManager/manager.ts · ContextManager.build</figcaption><button class="copy" data-code>Copy</button><pre><code>      system: this.cache
+        ? [
+            {
+              type: &quot;text&quot;,
+              text: this.system,
+              cache_control: { type: &quot;ephemeral&quot; },
+            },
+          ]
+        : this.system,</code></pre></figure><p>The marker changes request metadata. Only provider usage tells me whether reuse occurred.</p></details>
+<p>The ephemeral marker asks the provider to keep a temporary result. Tool definitions precede the system breakpoint. The assembler also marks the original task before optional navigation. History can mark the first two appended result batches if the markers fit. Earlier sent messages stay stable. A reset can preserve the system and task markers while losing later reuse.</p>
+<h2 id="read-the-receipt">Read the receipt<button class="anchor" data-anchor="read-the-receipt" aria-label="Copy section link">#</button></h2>
+<p>Cache creation means input processed for later reuse. A read means the provider reports reused input. The remainder is uncached. I divide read tokens by all input tokens for a token-weighted hit ratio. The full input still occupies the window. A 20,000-token prefix served from cache still needs space for 20,000 tokens.</p>
+<p>Caching is on in Orbit unless AGENT_CACHE=0. The benchmark CLI keeps it off. A marker alone proves nothing about a particular gateway. A temporary entry can expire, a changed tool definition can break the match and a one-request session may pay for a write it never reads.</p>
+<p>I found real reads in the later output study. Both versions there used caching. Comparing their bills can’t tell me the savings from enabling it. I need comparable warm and cold runs, including writes.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>Even perfect reuse wouldn’t tell me how much room to leave for an unusually long answer.</p></section>
+<a class="ref" href="/sources#journey-3">Evidence and limitations ↗</a><nav class="pager"><a href="../v3/selection.html"><small>← Previous</small>Which evidence earns its space?</a><a href="../v3/allocation.html"><small>Next →</small>How much can I let the model write?</a></nav></article></body></html>

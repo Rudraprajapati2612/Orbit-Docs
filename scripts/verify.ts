@@ -5,7 +5,7 @@ import { pages } from "../lib/pages";
 import content from "../data/content.json";
 import bench from "../data/results.json";
 const norm = (x: string) => x.replace(/\s+/g, " ").trim();
-assert.equal(pages.length, 16);
+assert.equal(pages.length, 34);
 assert.deepEqual(
   bench,
   JSON.parse(read("assets/data/results.js", "utf8").trim().slice(20, -1)),
@@ -112,7 +112,11 @@ const table = [
   "Legacy URL | Next route | Title | Part | Components and figures | Original images | Paragraphs | Tables | Figures | Code | Images | Links | Extraction parity",
   "--- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---",
   ...report.map((x) => x.row),
-  "Total | 16 routes | | | | | " + totals.join(" | ") + " | Pass",
+  "Total | " +
+    pages.length +
+    " routes | | | | | " +
+    totals.join(" | ") +
+    " | Pass",
   "",
   "The separate book/preview.html artwork template maps to /social/0.png. It was excluded from article counts. The normalized extraction check covers all blocks in order, omitting added timeline links and the separately preserved SVG. The Playwright suite independently compares the rendered pages with the source HTML and verifies local destinations and fragments.",
   "",

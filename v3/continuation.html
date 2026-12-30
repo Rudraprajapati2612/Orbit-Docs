@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><title>When the answer stops mid-sentence — Orbit</title><meta name="description" content="I could spend fifteen requests collecting evidence and then lose the conclusion halfway through a table. That was the first question in the audit. The provider’s max_tokens stop means generation used its allowance. The model may have more to say."></head><body>
+<nav class="side"><details open><summary>V3 · Completion</summary></details></nav><article data-status="Committed · builder and runtime">
+<div class="kicker">Chapter 25 &nbsp; / &nbsp; V3 · Completion</div><h1>When the answer stops mid-sentence</h1><div class="meta">Rudra Prajapati &nbsp; · &nbsp; 2 min read &nbsp; · &nbsp; Committed · builder and runtime</div>
+<p class="lead">I could spend fifteen requests collecting evidence and then lose the conclusion halfway through a table. That was the first question in the audit. The provider’s max_tokens stop means generation used its allowance. The model may have more to say.</p>
+<h2 id="one-more-request">One more request<button class="anchor" data-anchor="one-more-request" aria-label="Copy section link">#</button></h2>
+<p>In eb217d0 I added the request builder. With 406944d connecting the loop and stream, a capped budgeted answer can use one more of the existing twenty turns. I clone the last valid request, disable tools and append an instruction to the last user message. I never reconstruct the interrupted assistant turn from partial tool arguments or private thinking.</p>
+<p>I include up to the final 12,000 UTF-16 units of visible text as untrusted data. If necessary I halve the fragment until the request fits. With no visible text I ask for a concise answer from existing evidence. If even the instruction cannot fit, the partial answer stays incomplete.</p>
+<figure class="journey" id="continuation-lab"></figure>
+<details class="walk"><summary>Inside continuationSuffix · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Receive previous and new text</li><li>Remove a complete echo</li><li>Try long suffixes first</li><li>Trim the first exact match</li><li>Otherwise return all new text</li></ol><figure class="snippet"><figcaption>406944d · apps/anthropic/src/agent/agent.ts · continuationSuffix</figcaption><button class="copy" data-code>Copy</button><pre><code>export function continuationSuffix(previous: string, next: string) {
+  if (!previous) return next;
+  if (next.startsWith(previous)) return next.slice(previous.length);
+  for (let n = Math.min(12000, previous.length, next.length); n &gt;= 32; n--)
+    if (previous.endsWith(next.slice(0, n))) return next.slice(n);
+  return next;
+}</code></pre></figure><p>The function returns only the addition. The loop appends it to the answer already shown.</p></details>
+<p>A complete echo of the previous answer can be removed directly. Otherwise I search from the longest possible overlap down to 32 units, capped at 12,000. Short repetitions may be intentional code. A paraphrase won’t match. In the third candidate trial two sentences actually joined without a space.</p>
+<h2 id="streaming-changes-the-problem">Streaming changes the problem<button class="anchor" data-anchor="streaming-changes-the-problem" aria-label="Copy section link">#</button></h2>
+<p>The local adapter buffers continuation output so it can check the boundary before displaying it. The suffix joins the same visible message. Each request has its own usage record. A second cutoff, empty addition, attempted tool call or failed retry cannot turn that fragment into a completed answer.</p>
+<p>ORBIT_OUTPUT_CONTINUATION=0 disables the extra generation. It costs time and tokens when it runs. In one trial the entire first output allowance went to thinking, then the retry stopped mid-table too.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>Finishing the last sentence helps only if Orbit starts answering while it still has a turn left.</p></section>
+<a class="ref" href="/sources#journey-4">Evidence and limitations ↗</a><nav class="pager"><a href="../v3/pages.html"><small>← Previous</small>The rest of a tool result</a><a href="../v3/synthesis.html"><small>Next →</small>Teaching Orbit when to stop</a></nav></article></body></html>

@@ -1,6 +1,6 @@
 # Orbit evidence map
 
-Paths are relative to apps/anthropic unless stated otherwise. The journal follows the implementation through ea7281f on December 28, 2026. I use Git dates for milestones and experiment dates for measurements. Original sketches are plans. Design lessons and causal hypotheses are retrospective interpretations.
+Paths are relative to apps/anthropic unless stated otherwise. The first chapters follow the implementation through ea7281f on December 28, 2026. I use Git dates for milestones and experiment dates for measurements. Original sketches are plans. Design lessons and causal hypotheses are retrospective interpretations.
 
 ## 1 · First principles
 
@@ -34,6 +34,24 @@ I calculated 198,074 by addition, 16,935 by dividing input by 11 and rounding, a
 
 src/ContextManager/budget.ts and manager.ts define the 32,000 budget, 4,096 output and 1,024 safety reserves, estimation, cloning, pruning and digest. The example uses an excerpt from the real web manifest and metadata reconstructed from read_file.ts. Its omission is illustrative. The request stepper, budget slider and reread cycle are explanatory examples, never session telemetry.
 
-## 5 · Future work
+## 5 · Original proposal
 
-The proposed architecture and evaluation design draw on the failure cases, earlier planning documents, REPORT.md sections E and F and my session retrospective. The 16k calibration figure is offline only. No V3 implementation or measured V3 result is claimed.
+The proposed architecture and evaluation design draw on the failure cases, earlier planning documents, REPORT.md sections E and F and my session retrospective. The 16k calibration figure is offline only. These chapters preserve the original proposal. The implementation and later trials follow below.
+
+## 6–11 · From the audit to the next experiment
+
+Historical implementation · 68c6092. apps/anthropic/src/orbit.ts turn and ContextManager/budget.ts fitContext. Execution log · diagnostics/orbit-v2-context-audit/13-chatgpt-analysis.md, 08-token-breakdown.csv and 09-tool-result-lifecycle.csv. Q1 and Q2 are one audited session. Replay is a byte estimate. The earlier chapter 8 totals remain separate.
+
+Current committed implementation · 8fb40cd added evidence, page reuse and incomplete dialogue handling. See docs/orbit-v3-p0-implementation.md and src/memory/evidence.test.ts. a818c31 introduced P1 assembly, configuration, batch handling, diagnostics and line reads. See docs/orbit-v3-p1-implementation.md and src/ContextManager/p1.test.ts. Manual observation · the P1 starting point reports the approximate P0 totals without a matched control.
+
+Offline reconstruction · diagnostics/orbit-v3-p1-q1/report.md and replay.json. The historical screenshots in apps/anthropic/stats/Full.png and image.png establish batch counts in the report. Private screens and raw payloads are excluded. The candidate sizes come from a mocked replay.
+
+Committed history · b02a52c changed prefix reuse, prompt caching and history. e599538 only corrected apps/orbit-tui/README.md. 2678def changed the Rust protocol, stats and tests. 2ace574 added adaptive settings, recovery readers and checkpoint limits. 0fd13f9 added progress and page state. eb217d0 added continuation preparation and diagnostics. See src/ContextManager/{config,assembler,manager,batch,history,recovery}.ts and {replay,recovery}.test.ts.
+
+Runtime integration · I initially inspected ten modified backend files and one new helper against 891ec5f. These entered Git during the review. 7fecae8 added session accounting, streaming fixtures, tests and the catalog helper. 406944d connected the agent loop, streaming and progress validation. The implementation tree was clean at that point. Together, src/agent/{agent,state}.ts, orbit.ts, orbit/session.ts, memory/progress.ts, tools/core/executor.ts and tools/notes.ts supply runtime integration, accounting and validation. See agent/agent.test.ts, orbit/session.test.ts and orbit/stream.fixture.ts. The committed orbit/gateway-limits.ts reads catalog metadata. The probe limits are reported in src/ContextManager/README.md. No sustained maximum test.
+
+Current committed terminal · 891ec5f in apps/orbit-tui/src/{app,interaction,conversation,document,layout,syntax,ui,tests}.rs and tests/selection.py. The earlier working-tree assessment predates this commit. Commit boundaries describe file history and do not guarantee independently runnable releases.
+
+Recorded benchmark · diagnostics/orbit-comparison-20261229/{REPORT.md,runs.csv,requests.csv,offline.txt,snapshots.txt}. Three pairs on one target. Candidate is a frozen development snapshot. Section coverage differs from correctness. Price estimates include cache writes. Numeric timelines omit identifiers and raw content.
+
+Illustrative simulations · invented file examples, context choices, normalized cache costs, terminal and state transitions illustrate mechanisms. Proposed experiment · the final ablations and scoring plan have no outcomes yet.

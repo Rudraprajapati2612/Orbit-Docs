@@ -604,3 +604,221 @@ article .config input {
   mask: url(/assets/diagrams/sky.svg) center/contain no-repeat;
   pointer-events: none;
 }
+
+/* Interactive figures in the implementation chapters */
+.journey,
+.walk {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font: 15px/1.55 var(--sans);
+}
+.journey figcaption {
+  font: 13px/1.5 var(--mono);
+  padding-right: 54px;
+}
+.journey button,
+.journey input:not([type="range"]),
+.journey select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 6px 9px;
+  max-width: 100%;
+}
+.journey input {
+  accent-color: var(--accent);
+}
+.journey button:hover,
+.journey button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--subtle);
+}
+.journey .restart {
+  position: absolute;
+  top: 16px;
+  right: 12px;
+  font-size: 13px;
+}
+.journey label,
+.cluster {
+  display: block;
+  margin-block: 12px;
+}
+.journey input[type="range"] {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  height: 22px;
+}
+.journey .steps,
+.journey .controls,
+.journey .pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.journey .controls,
+.journey .pair {
+  justify-content: space-between;
+}
+.journey .pair,
+.cluster {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 9px;
+}
+.journey .result,
+.journey .readerDemo,
+.journey .path {
+  background: var(--paper);
+  padding: 14px;
+  border-left: 3px solid var(--accent);
+  margin: 14px 0;
+}
+.readerDemo {
+  font: 14px/1.7 var(--mono);
+}
+.readerDemo.mode-focus {
+  max-width: 30ch;
+  margin-inline: auto;
+}
+.journey .readerDemo.mode-compact {
+  padding: 6px;
+  line-height: 1.25;
+}
+.journey pre,
+.walk pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.walk .snippet {
+  margin: 14px 0;
+  padding: 16px;
+}
+.walk ol {
+  padding-left: 24px;
+  list-style: decimal;
+}
+.walk summary {
+  cursor: pointer;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+.segments {
+  margin: 14px 0;
+  font-size: 13px;
+}
+.segments > div,
+.spark,
+.cacheRow {
+  display: flex;
+  gap: 2px;
+}
+.segments > div {
+  overflow: hidden;
+  height: 14px;
+  background: var(--line);
+  margin-bottom: 6px;
+}
+.segments i {
+  flex-shrink: 0;
+}
+.segments i,
+.segments span:before,
+.spark i {
+  background: var(--part, var(--accent));
+}
+.segments :nth-child(2 of i),
+.segments span:nth-of-type(2) {
+  --part: var(--muted);
+}
+.segments i:nth-child(3),
+.segments span:nth-of-type(3) {
+  --part: var(--orange);
+}
+.segments i:nth-child(4),
+.segments span:nth-of-type(4) {
+  --part: var(--line);
+}
+.segments span {
+  display: inline-block;
+  margin-right: 12px;
+}
+.segments span:before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+}
+.spark {
+  height: 100px;
+  gap: 1px;
+}
+.journey .spark button {
+  flex: 1;
+  display: flex;
+  align-items: end;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.spark i {
+  width: 100%;
+  background: var(--muted);
+}
+.spark [aria-pressed="true"] i {
+  background: var(--orange);
+}
+.cacheRow {
+  gap: 5px;
+  align-items: center;
+  font-size: 13px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.cacheRow span {
+  padding: 4px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.cacheRow [data-hit="true"] {
+  background: var(--subtle);
+  color: var(--accent);
+}
+@media (max-width: 540px) {
+  .journey {
+    padding: 14px;
+  }
+  .journey .restart {
+    top: 8px;
+    right: 8px;
+  }
+  .journey button {
+    min-height: 38px;
+  }
+}
+.journey .path div {
+  padding: 5px 9px;
+  border-left: 2px solid var(--line);
+}
+.journey .path [aria-current="step"] {
+  color: var(--accent);
+  background: var(--subtle);
+  font-weight: bold;
+  border-color: currentColor;
+}
+.journey .spark button:focus-visible {
+  outline: 2px solid var(--accent);
+  z-index: 1;
+}
+.journey :is(select, input, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><title>Why I kept reading the same files — Orbit</title><meta name="description" content="Orbit had already read the file. A few requests later it asked for the same range. I used to ask whether the file was in history. I needed to ask which version of history the model could see."></head><body>
+<nav class="side"><details open><summary>V2 audit</summary></details></nav><article data-status="Historical implementation">
+<div class="kicker">Chapter 15 &nbsp; / &nbsp; V2 audit</div><h1>Why I kept reading the same files</h1><div class="meta">Rudra Prajapati &nbsp; · &nbsp; 2 min read &nbsp; · &nbsp; Historical implementation</div>
+<p class="lead">Orbit had already read the file. A few requests later it asked for the same range. I used to ask whether the file was in history. I needed to ask which version of history the model could see.</p>
+<h2 id="follow-one-missing-function">Follow one missing function<button class="anchor" data-anchor="follow-one-missing-function" aria-label="Copy section link">#</button></h2>
+<p>Here’s a simplified investigation. “Find out why authentication is failing.” My tiny src directory contains auth.ts, database.ts, user.ts and server.ts. The first file checks expiry. The second tells me how timestamps are stored. To check which clock reaches that comparison I follow the user and server code.</p>
+<figure class="journey" id="rereads-lab"></figure>
+<p>Now I want to compare the database value with the expiry calculation. There’s a record of the first read, but where is the actual comparison? A pointer saying that a page existed doesn’t tell me whether the code used seconds or milliseconds.</p>
+<details class="walk"><summary>Inside fitContext · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Clone messages</li><li>Find eligible older bodies</li><li>Replace content with omission metadata</li><li>Count removals</li><li>Measure the copy again</li></ol><figure class="snippet"><figcaption>68c6092 · apps/anthropic/src/ContextManager/budget.ts · fitContext</figcaption><button class="copy" data-code>Copy</button><pre><code>      block.content = JSON.stringify({
+        omitted: true,
+        metadata: result.metadata,
+      });
+      report.pruned++;</code></pre></figure><p>The counter tracks blocks changed in this request. It tells me nothing about the later cost of getting them back.</p></details>
+<p>V2 fitted a copy of the messages. For eligible older successful results of at least 512 string units it could replace the body with metadata. This is masking. The original result still existed in the running task. The recipient saw the omission.</p>
+<h2 id="counting-the-right-thing">Counting the right thing<button class="anchor" data-anchor="counting-the-right-thing" aria-label="Copy section link">#</button></h2>
+<p>I matched unchanged paths and returned ranges. Of 77 duplicates, the latest matching range had been masked in 71 cases. Six were first seen in question one and requested again in question two. A path alone would also count reads of completely different pages.</p>
+<p>That timing supports a hypothesis. It can’t tell me why the model chose a particular call. Checking an edit, verifying a surprising claim or fetching missing lines can all justify a reread.</p>
+<p>I also estimated that 383,979 of 634,602 serialized input tokens repeated earlier material, or 60.51%. This local approximation covers more than file reads. It overlaps with duplicate deliveries and differs from provider accounting. I can’t subtract it from my bill.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>Saving space in one envelope can make the whole investigation longer. I needed a way back to a specific page.</p></section>
+<a class="ref" href="/sources#journey-0">Evidence and limitations ↗</a><nav class="pager"><a href="../v3/audit.html"><small>← Previous</small>The 614,947 token problem</a><a href="../v3/evidence.html"><small>Next →</small>A reference back to the source</a></nav></article></body></html>

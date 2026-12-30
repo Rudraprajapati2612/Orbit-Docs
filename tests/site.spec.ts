@@ -295,3 +295,70 @@ test("all 72 archived execution traces and aggregate table match the legacy expl
   expect(await extract("#results details ul")).toEqual(questions);
   expect(await extract("#results details details")).toEqual(legacy);
 });
+
+test("follow the audit, inspect the evidence and check the source", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/v3/audit");
+  const lab = page.locator(".journey");
+  await lab.getByRole("slider").press("End");
+  await expect(lab).toContainText("614,947 input");
+  await page.locator(".walk summary").click();
+  await page.locator(".walk .copy").click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "result.reason",
+  );
+  await page.goto("/v3/evidence");
+  await lab.getByText(/Check r1 again/).click();
+  await expect(lab).toContainText("r1 invalid");
+  await lab.getByText("Reset").click();
+  await expect(lab).toContainText("Awaiting batch");
+  await page.goto("/v3/overflow");
+  await lab.getByRole("checkbox").check();
+  await expect(lab).toContainText("1,741 over");
+  await page.goto("/v3/telemetry");
+  await lab.locator("select").selectOption("new1");
+  await lab.getByRole("slider").press("End");
+  await expect(lab).toContainText("thinking 6,092");
+});
+test("implementation labs, keyboard controls and terminal sample", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.emulateMedia({ colorScheme: "dark" });
+  const lab = page.locator(".journey");
+  for (const p of pages.filter((p) => p.order >= 14 && p.group)) {
+    await page.goto(p.route);
+    await expect(lab).toBeVisible();
+    await page.locator(".walk summary").click();
+    await page.setViewportSize({ width: 320, height: 780 });
+    if (await lab.locator(".steps button").count())
+      await lab.locator(".steps button").last().click();
+    for (const slider of await lab.getByRole("slider").all())
+      await slider.press("ArrowRight");
+    await expect(page.locator(".walk code")).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      ),
+      p.route,
+    ).toBeLessThanOrEqual(0);
+  }
+  await page.goto("/v3/terminal");
+  await lab.locator("select").selectOption("compact");
+  await lab.getByRole("searchbox").fill("expires");
+  await expect(lab.locator("mark")).toHaveText("expires");
+  await lab.getByText("Line numbers").click();
+  await lab.getByText("auth.ts:12").click();
+  await expect(lab).toContainText("function valid");
+  await lab.getByText("Copy sample Markdown").click();
+  await expect(lab.locator("output")).toHaveText("Copied");
+  await page.goto("/v3/architecture");
+  await lab.getByText(/Engineering/).click();
+  await lab.getByText("Evidence store", { exact: true }).click();
+  await expect(lab).toContainText("memory/evidence.ts");
+});
