@@ -1,0 +1,26 @@
+<title>Why my prompt cache stopped growing — Orbit</title><meta name="description" content="Imagine handing a reviewer the same instructions and a growing folder of notes."><nav class="side"><details open><summary>V4 · Context</summary></details></nav>
+<article data-status="Measured"><div class="kicker">Chapter 35 &nbsp; / &nbsp; V4 · Context</div><h1>Why my prompt cache stopped growing</h1><div class="meta">Rudra Prajapati · 2 min read · December 31, 2026</div>
+<p class="lead">Imagine handing a reviewer the same instructions and a growing folder of notes. A prompt cache lets the provider recognize an unchanged beginning. A breakpoint marks where I want it to remember that beginning. Moving the bookmark matters as the folder grows.</p>
+<h2 id="four-places-to-leave-a-bookmark">Four places to leave a bookmark<button class="anchor" data-anchor="four-places-to-leave-a-bookmark" aria-label="Copy section link">#</button></h2>
+<p>A cache write creates a reusable prefix. A read uses earlier work. The remaining ordinary input still needs processing. All three count toward the size of this request. Reusing 40,000 tokens can make a call inexpensive while leaving very little room for another file.</p>
+<p>At 406944d, History.append pinned the first two exchanges while the previous message count was at most three. System instructions and the task occupied the other slots. Once full, the markers stopped moving. Look at the last requests of the first new baseline trial and the read count stays at 20,516.</p>
+<figure class="performance" id="lab-cache"></figure>
+<h2 id="an-isolated-comparison">An isolated comparison<button class="anchor" data-anchor="an-isolated-comparison" aria-label="Copy section link">#</button></h2>
+<p>I sent six requests per policy. Each sequence started with a unique synthetic prefix and added one tool result per step. The provider reported zero reads on both first requests. By request six the fixed version reused 11,627 tokens and the rolling version reused 16,489 out of the same 18,922. Ordinary input fell from 7,295 to two. The rolling request also created 2,431 cache tokens.</p>
+<details class="walk"><summary>Inside rollCache · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Keep system and task markers</li><li>Visit copied user blocks</li><li>Clear outdated tool markers</li><li>Find each batch’s final result</li><li>Visit the last two boundaries newest first</li><li>Stop at the route’s slot limit</li></ol><figure class="snippet"><figcaption>V4 working tree · apps/anthropic/src/ContextManager/cache.ts · rollCache · lines 24–35</figcaption><button class="copy" data-code="">Copy</button><pre><code>    for (const b of m.content) {
+      if (b.type === &quot;text&quot; &amp;&amp; b.cache_control) mark(&quot;task&quot;, b);
+      if (b.type === &quot;tool_result&quot;) {
+        delete b.cache_control;
+        result = b;
+      }
+    }
+    if (result) boundaries.push({ i, result });
+  }
+  for (const { i, result } of boundaries.reverse().slice(0, 2))
+    mark(&quot;message-&quot; + i, result);
+  return positions;</code></pre></figure></details>
+<p>I leave signed assistant blocks untouched. The prior boundary helps if a long batch separates consecutive writes. On a route without confirmed slots the function can strip the markers. The provider counters, including writes, matched the counting endpoint for each synthetic request.</p>
+<h2 id="when-the-beginning-changes">When the beginning changes<button class="anchor" data-anchor="when-the-beginning-changes" aria-label="Copy section link">#</button></h2>
+<p>Across the three new web reviews per version, V3 reused 48.30% of input and V4 reused 80.44%. V4 still sent more total input. A high hit rate can hide a growing investigation. Changing an early instruction can invalidate everything after it. In the archived early trial, switching to synthesis coincided with losing much of the cached prefix. The thinking setting changed too. Those simultaneous changes keep me from assigning a cause. The reset control illustrates a full miss, with no claim about provider expiry.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>Cache writes cost more than a read. In a short investigation the next request might never arrive to repay them. I still need to predict the entire input before sending.</p></section>
+<a class="ref" href="/sources/index.html#v4">Evidence and reproduction ↗</a><nav class="pager"><a href="/v4/synthesis.html"><small>← Previous</small>How much evidence is enough?</a><a href="/v4/estimator.html"><small>Next →</small>My token counter was wrong</a></nav></article>

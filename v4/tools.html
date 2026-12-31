@@ -1,0 +1,24 @@
+<title>Why read independent files one at a time? — Orbit</title><meta name="description" content="Imagine three files on three slow drives."><nav class="side"><details open><summary>V4 · Execution</summary></details></nav>
+<article data-status="Measured"><div class="kicker">Chapter 39 &nbsp; / &nbsp; V4 · Execution</div><h1>Why read independent files one at a time?</h1><div class="meta">Rudra Prajapati · 2 min read · December 31, 2026</div>
+<p class="lead">Imagine three files on three slow drives. I can request the next one after the previous read finishes, or start all three and wait for the last. The first approach adds the waits. The second can overlap them, provided none of the reads depends on another result.</p>
+<h2 id="drawing-a-batch">Drawing a batch<button class="anchor" data-anchor="drawing-a-batch" aria-label="Copy section link">#</button></h2>
+<p>V3 awaited individual tool calls in order. In V4 a scheduler collects consecutive read_file, list_files, search_files and search_content calls. It admits four by default and at most eight by configuration. A batch waits for all its members. One slow member can still hold up the next group.</p>
+<figure class="performance" id="lab-tools"></figure>
+<h2 id="an-experiment-with-one-moving-part">An experiment with one moving part<button class="anchor" data-anchor="an-experiment-with-one-moving-part" aria-label="Copy section link">#</button></h2>
+<p>If I change six things and my agent becomes faster, I still don’t know which change made it faster. To investigate that, I can temporarily remove one improvement and measure what happens. That’s an ablation.</p>
+<p>I used the same scheduler, eight simulated reads and a ten-millisecond delay per call. I alternated limits of one and four over twelve pairs. The median batch fell from 81.02 to 20.24 ms, about 75% less time. The observed peak went from one to four. In each batch I marked result four as an error and checked that it stayed in position four.</p>
+<details class="walk"><summary>Inside schedule · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Check cancellation</li><li>Run any barrier alone</li><li>Gather consecutive independent reads</li><li>Stop at the configured width</li><li>Wait for the group in input order</li><li>Check cancellation before moving on</li></ol><figure class="snippet"><figcaption>V4 working tree · apps/anthropic/src/tools/core/schedule.ts · schedule · lines 24–33</figcaption><button class="copy" data-code="">Copy</button><pre><code>    if (!independent.has(calls[i]!.name)) {
+      results.push(await execute(calls[i++]!));
+      continue;
+    }
+    while (
+      i &lt; calls.length &amp;&amp;
+      i - start &lt; config.concurrency &amp;&amp;
+      independent.has(calls[i]!.name)
+    )
+      i++;</code></pre></figure></details>
+<p>Promise.all preserves the input order even if file three finishes first. A returned error record stays visible. A thrown failure rejects the group. An abort or timeout can stop scheduling without instantly stopping a native read. I wouldn’t want a write to race that read. Web approvals, memory updates, unknown operations and mutations therefore act as barriers.</p>
+<h2 id="why-i-kept-a-limit">Why I kept a limit<button class="anchor" data-anchor="why-i-kept-a-limit" aria-label="Copy section link">#</button></h2>
+<p>Unlimited concurrency can increase open handles, temporary memory and disk contention. In the separate eleven-run mock benchmark both median resident-memory deltas were 128 KiB. A process sample can miss short-lived allocations. I can’t infer equal peak memory from those medians.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>Saving sixty milliseconds in a synthetic batch is real. A model taking tens of seconds to respond will still leave the person at the terminal waiting.</p></section>
+<a class="ref" href="/sources/index.html#v4">Evidence and reproduction ↗</a><nav class="pager"><a href="/v4/citations.html"><small>← Previous</small>Can I trust Orbit’s file references?</a><a href="/v4/terminal.html"><small>Next →</small>Making failures visible in the terminal</a></nav></article>

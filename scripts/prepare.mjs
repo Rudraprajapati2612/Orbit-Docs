@@ -152,6 +152,7 @@ for (const [order, file] of files.entries()) {
           [21, 19],
           [17, 25, 28],
           [29, 30, 31],
+          [32, 41, 42, 43],
         ][i];
         const first = load(read(files[related[0]]));
         $(item).append(

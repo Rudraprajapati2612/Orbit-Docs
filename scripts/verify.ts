@@ -5,7 +5,7 @@ import { pages } from "../lib/pages";
 import content from "../data/content.json";
 import bench from "../data/results.json";
 const norm = (x: string) => x.replace(/\s+/g, " ").trim();
-assert.equal(pages.length, 34);
+assert.equal(pages.length, 46);
 assert.deepEqual(
   bench,
   JSON.parse(read("assets/data/results.js", "utf8").trim().slice(20, -1)),

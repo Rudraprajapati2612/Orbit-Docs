@@ -1,0 +1,26 @@
+<title>How much evidence is enough? — Orbit</title><meta name="description" content="None of the three December candidate runs entered explicit synthesis."><nav class="side"><details open><summary>V4 · Reasoning</summary></details></nav>
+<article data-status="Measured"><div class="kicker">Chapter 34 &nbsp; / &nbsp; V4 · Reasoning</div><h1>How much evidence is enough?</h1><div class="meta">Rudra Prajapati · 2 min read · December 31, 2026</div>
+<p class="lead">None of the three December candidate runs entered explicit synthesis. Two still finished. Synthesis means deliberately switching from gathering evidence to composing an answer. A model can simply start writing while the harness still thinks it’s investigating.</p>
+<h2 id="three-ways-out">Three ways out<button class="anchor" data-anchor="three-ways-out" aria-label="Copy section link">#</button></h2>
+<p>V3 listened for a synthesizing progress update with no outstanding work, two repeated read batches or the last opportunity before the twenty-send limit. If the model kept opening slightly different files, the repetition counter could stay low. A model that never recorded progress could leave a useful signal entirely absent.</p>
+<p>The first V4 experiment introduced an earlier exit. It delivered six sections three times in roughly 27 seconds apiece. Yet each run left evidence gaps. Imagine reading the first page of a test file and then declaring a redirect case untested. A correct guess would still be a weak review.</p>
+<figure class="performance" id="lab-synthesis"></figure>
+<h2 id="a-reversible-decision">A reversible decision<button class="anchor" data-anchor="a-reversible-decision" aria-label="Copy section link">#</button></h2>
+<p>History.record now checks failed results, invalid files, stale or pending objectives and test coverage. For a test comparison it groups pages by path and version. Coverage must start at line one, have no holes and reach the reported end of each encountered test file. An undiscovered file is still invisible to this check.</p>
+<p>Three relevant sources across at least three stops can justify a provisional answer under additional conditions. Long tasks need supporting progress, pressure or a stall. Edits are excluded from this shortcut. Two repeated batches offer another route. A new essential tool call reopens investigation. After two gaps the heuristic stops nudging. Supported completion or the final turn can close tools entirely.</p>
+<details class="walk"><summary>Inside decide · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Finish at the last opportunity</li><li>Wait on errors or missing evidence</li><li>Close on supported completion</li><li>Check the gap limit</li><li>Look for repetition or qualified coverage</li><li>Reopen if provisional synthesis asks for a tool</li></ol><figure class="snippet"><figcaption>V4 working tree · apps/anthropic/src/agent/policy.ts · decide · lines 82–93</figcaption><button class="copy" data-code="">Copy</button><pre><code>  const x = signals;
+  if (x.final) return &quot;turn limit&quot;;
+  if (x.failed || x.missing) return;
+  if (x.complete) return &quot;objectives satisfied&quot;;
+  if (x.gaps &gt;= 2) return;
+  if (x.repeated &gt;= 2) return &quot;repeated reads&quot;;
+  if (x.covered &amp;&amp; (x.pressure || x.stalled &gt;= 2 || !x.gaps))
+    return x.pressure
+      ? &quot;budget pressure&quot;
+      : x.stalled &gt;= 2
+        ? &quot;stalled investigation&quot;
+        : &quot;source coverage&quot;;</code></pre></figure></details>
+<h2 id="watching-a-transition">Watching a transition<button class="anchor" data-anchor="watching-a-transition" aria-label="Copy section link">#</button></h2>
+<p>I replayed four independent file reads against both backends. V3 spent all four in investigation. In the deterministic four-file trace the first two reads left Orbit investigating. Read three triggered synthesis with tools available. Read four returned it to investigation with one gap. A separate test kept a partial test page pending until the remainder arrived. Neither assertion grades an answer. The live request records below let me check whether a transition happened in practice.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>I can spend too little time collecting evidence or use up the session while waiting for stronger proof. Every extra round also sends earlier context again.</p></section>
+<a class="ref" href="/sources/index.html#v4">Evidence and reproduction ↗</a><nav class="pager"><a href="/v4/policy.html"><small>← Previous</small>When to think and when to answer</a><a href="/v4/cache.html"><small>Next →</small>Why my prompt cache stopped growing</a></nav></article>

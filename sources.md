@@ -42,7 +42,7 @@ The proposed architecture and evaluation design draw on the failure cases, earli
 
 Historical implementation · 68c6092. apps/anthropic/src/orbit.ts turn and ContextManager/budget.ts fitContext. Execution log · diagnostics/orbit-v2-context-audit/13-chatgpt-analysis.md, 08-token-breakdown.csv and 09-tool-result-lifecycle.csv. Q1 and Q2 are one audited session. Replay is a byte estimate. The earlier chapter 8 totals remain separate.
 
-Current committed implementation · 8fb40cd added evidence, page reuse and incomplete dialogue handling. See docs/orbit-v3-p0-implementation.md and src/memory/evidence.test.ts. a818c31 introduced P1 assembly, configuration, batch handling, diagnostics and line reads. See docs/orbit-v3-p1-implementation.md and src/ContextManager/p1.test.ts. Manual observation · the P1 starting point reports the approximate P0 totals without a matched control.
+V3 committed implementation · 8fb40cd added evidence, page reuse and incomplete dialogue handling. See docs/orbit-v3-p0-implementation.md and src/memory/evidence.test.ts. a818c31 introduced P1 assembly, configuration, batch handling, diagnostics and line reads. See docs/orbit-v3-p1-implementation.md and src/ContextManager/p1.test.ts. Manual observation · the P1 starting point reports the approximate P0 totals without a matched control.
 
 Offline reconstruction · diagnostics/orbit-v3-p1-q1/report.md and replay.json. The historical screenshots in apps/anthropic/stats/Full.png and image.png establish batch counts in the report. Private screens and raw payloads are excluded. The candidate sizes come from a mocked replay.
 
@@ -50,8 +50,14 @@ Committed history · b02a52c changed prefix reuse, prompt caching and history. e
 
 Runtime integration · I initially inspected ten modified backend files and one new helper against 891ec5f. These entered Git during the review. 7fecae8 added session accounting, streaming fixtures, tests and the catalog helper. 406944d connected the agent loop, streaming and progress validation. The implementation tree was clean at that point. Together, src/agent/{agent,state}.ts, orbit.ts, orbit/session.ts, memory/progress.ts, tools/core/executor.ts and tools/notes.ts supply runtime integration, accounting and validation. See agent/agent.test.ts, orbit/session.test.ts and orbit/stream.fixture.ts. The committed orbit/gateway-limits.ts reads catalog metadata. The probe limits are reported in src/ContextManager/README.md. No sustained maximum test.
 
-Current committed terminal · 891ec5f in apps/orbit-tui/src/{app,interaction,conversation,document,layout,syntax,ui,tests}.rs and tests/selection.py. The earlier working-tree assessment predates this commit. Commit boundaries describe file history and do not guarantee independently runnable releases.
+V3 terminal · 891ec5f in apps/orbit-tui/src/{app,interaction,conversation,document,layout,syntax,ui,tests}.rs and tests/selection.py. The earlier working-tree assessment predates this commit. Commit boundaries describe file history and do not guarantee independently runnable releases.
 
 Recorded benchmark · diagnostics/orbit-comparison-20261229/{REPORT.md,runs.csv,requests.csv,offline.txt,snapshots.txt}. Three pairs on one target. Candidate is a frozen development snapshot. Section coverage differs from correctness. Price estimates include cache writes. Numeric timelines omit identifiers and raw content.
 
 Illustrative simulations · invented file examples, context choices, normalized cache costs, terminal and state transitions illustrate mechanisms. Proposed experiment · the final ablations and scoring plan have no outcomes yet.
+
+## V4 · December 31, 2026
+
+I compared the December 29 report, prompt, snapshot digests, six answers and request CSV in diagnostics/orbit-comparison-20261229 with docs/orbit-v4-harness-optimization.md and docs/orbit-v4. Both December arms were V3. The clean starting point was 406944d. The V4 report and benchmark arrived in 7f5448c and 857b3c1. Terminal changes followed in 88be8a6 and d1faf2d. The current TypeScript changes remain local. Source digest and reproduction commands are in docs/v4.md.
+
+The fresh comparison uses apps/anthropic/bench/v4-live.ts with separate processes, alternating order and numeric usage capture. The cache comparison holds markers fixed after two exchanges in a copy of bench/v4-cache.ts. The local fixtures use bench/v4-offline.ts, scripts/v4-offline.mjs, agent/v4.test.ts and ContextManager/recovery.test.ts. Reviewed projections live in data/v4.json and data/v4-offline.json. Manual observations use aggregate session counters only.

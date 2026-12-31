@@ -131,6 +131,7 @@ test("cover, motion, timeline, themes, drawer and search", async ({ page }) => {
   await expect(page.locator(".timeline p").nth(1)).toBeVisible();
   await page.locator(".theme").click();
   await page.reload();
+  await expect(page.locator("#progress")).toHaveAttribute("style", /width/);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.keyboard.press("Control+k");
   await page.locator("#search input").fill("prun");
@@ -194,7 +195,7 @@ test("labs and benchmark", async ({ page }) => {
   await page.selectOption("#metric", "requests");
   await expect(page.locator("#results figcaption")).toContainText("6 attempts");
   await page.getByText("Table", { exact: true }).click();
-  await expect(page.locator("table")).toContainText("Input tokens");
+  await expect(page.locator("#results table")).toContainText("Input tokens");
   await page.locator("#results summary").first().click();
   await page.locator("#results details details summary").first().click();
   await expect(page.locator(".trace").first()).toContainText("Request 1");
@@ -287,6 +288,7 @@ test("all 72 archived execution traces and aggregate table match the legacy expl
   expect(legacy).toHaveLength(72);
   await page.goto("/benchmarks");
   await page.getByRole("button", { name: "Table", exact: true }).click();
+  await expect(page.locator("#results table tr")).toHaveCount(metrics.length);
   expect(await extract("#results table tr")).toEqual(metrics);
   await page
     .locator("#results details")
@@ -361,4 +363,62 @@ test("implementation labs, keyboard controls and terminal sample", async ({
   await lab.getByText(/Engineering/).click();
   await lab.getByText("Evidence store", { exact: true }).click();
   await expect(lab).toContainText("memory/evidence.ts");
+});
+
+test("V4 outcomes, task separation, cache and architecture", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/v4/results");
+  const lab = page.locator("#lab-results");
+  await expect(lab).toContainText("6 attempts");
+  await lab
+    .getByLabel("Task", { exact: false })
+    .first()
+    .selectOption("Definition check");
+  await expect(lab).toContainText("2 attempts");
+  await lab.getByLabel("First request").selectOption("Cold");
+  await expect(lab).toContainText("Not recorded");
+  await page.goto("/v4/cache");
+  await page.getByRole("button", { name: "Send 2" }).click();
+  await page.getByLabel("Simulate a changed").check();
+  await expect(page.locator(".performance")).toContainText(
+    "9198 tokens outside",
+  );
+  await page.goto("/v4/architecture");
+  await page.getByRole("button", { name: "execution", exact: true }).click();
+  await page.getByRole("button", { name: /4 · Send 4/ }).click();
+  await expect(page.locator(".performance")).toContainText("budget pressure");
+  await page.goto("/v3/experiments");
+  await page.locator(".pager a").last().click();
+  await expect(page).toHaveURL(/v4\/output/);
+});
+
+test("V4 charts remain accessible in both themes", async ({ page }) => {
+  for (const colorScheme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({
+      width: colorScheme === "dark" ? 390 : 1440,
+      height: 940,
+    });
+    await page.goto("/v4/results");
+    const lab = page.locator(".performance");
+    await lab.scrollIntoViewIfNeeded();
+    await lab.getByLabel("Compare").selectOption("Cache hit %");
+    await expect(lab).toContainText("80.445");
+    await lab.locator("summary").filter({ hasText: "V4 · v1" }).click();
+    await expect(lab).toContainText("Session allowance before send 9");
+    await lab.locator("summary").filter({ hasText: "V4 · v1" }).click();
+    await lab.evaluate((node) => node.scrollIntoView({ block: "start" }));
+    await page.mouse.move(0, 0);
+    await page.screenshot({
+      path: "docs/screenshots/v4-" + colorScheme + ".png",
+    });
+    const audit = await new AxeBuilder({ page })
+      .include(".performance")
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    expect(audit.violations.map((v) => [v.id, v.nodes[0].target])).toEqual([]);
+  }
 });

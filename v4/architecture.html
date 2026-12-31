@@ -1,0 +1,28 @@
+<title>Orbit’s architecture today — Orbit</title><meta name="description" content="When I type a question, I see a conversation."><nav class="side"><details open><summary>V4 · Evaluation</summary></details></nav>
+<article data-status="Measured"><div class="kicker">Chapter 42 &nbsp; / &nbsp; V4 · Evaluation</div><h1>Orbit’s architecture today</h1><div class="meta">Rudra Prajapati · 2 min read · December 31, 2026</div>
+<p class="lead">When I type a question, I see a conversation. Inside Orbit, I need to keep track of three different records. The terminal shows a live exchange. The harness holds the working evidence. The provider receives a selected request. Confusing those records made several bugs hard to explain.</p>
+<h2 id="start-at-the-boundary">Start at the boundary<button class="anchor" data-anchor="start-at-the-boundary" aria-label="Copy section link">#</button></h2>
+<p>The Rust terminal launches the TypeScript harness. A submission becomes a turn with its own cancellation signal. Routing determines whether tools can inspect the workspace. Permissions constrain actions before the model sees their descriptions. For a local review, Orbit can prepare evidence from the repository and prior dialogue.</p>
+<figure class="performance" id="lab-architecture"></figure>
+<h2 id="follow-a-complete-request">Follow a complete request<button class="anchor" data-anchor="follow-a-complete-request" aria-label="Copy section link">#</button></h2>
+<p>For the short definition check I asked where URL routing starts. The first V4 response requested three tools. The next two asked for two and one. That’s six executions before the final send. A tool response is intermediate evidence. Orbit needs another model request to turn the evidence into an explanation.</p>
+<p>Before each ordinary send the loop validates sources. The manager assembles instructions, eligible tools and selected evidence. It estimates the whole input and checks how much generation it can afford. The history layer keeps complete pairs together. The cache pass adds reusable boundaries where supported. A continuation instead starts with a prepared request based on the last valid exchange.</p>
+<details class="walk"><summary>Inside runAgent · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Route the submission and authorize tools</li><li>Refresh local evidence before building</li><li>Choose the phase and output allowance</li><li>Send selected messages</li><li>Schedule calls and record results</li><li>Repeat or persist the visible answer</li></ol><figure class="snippet"><figcaption>V4 working tree · apps/anthropic/src/agent/agent.ts · runAgent · lines 178–191</figcaption><button class="copy" data-code="">Copy</button><pre><code>      interactive?.lifecycle?.(&quot;Assembling context&quot;);
+      const assemblyStart = performance.now();
+      if (!continuation) await manager.validateSources();
+      const context = continuation ?? manager.build();
+      if (!continuation) original = context;
+      const disable =
+        state.phase !== &quot;investigation&quot; &amp;&amp;
+        capabilities(GATEWAY, MODEL).disableThinking;
+      const req = {
+        model: MODEL,
+        max_tokens: state.config.output,
+        ...context,
+        ...(disable &amp;&amp; { thinking: { type: &quot;disabled&quot; as const } }),
+      };</code></pre></figure></details>
+<p>The spread in runAgent includes the assembled context. The later allocation step can lower the initial ceiling. A provider response can change both the evidence store and the next policy decision. For the definition check, budget pressure triggered synthesis on send four. That response ended the turn with all four definition lines correct.</p>
+<h2 id="where-to-look-when-something-breaks">Where to look when something breaks<button class="anchor" data-anchor="where-to-look-when-something-breaks" aria-label="Copy section link">#</button></h2>
+<p>I’d start with the last request that actually reached the provider. If its successor exists only as a local trace, check the remaining session allowance. If tools keep firing, inspect missing progress items and partial test pages. If a citation points to changed text, compare the captured version with the current file before blaming the model.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>Each boundary gives me a place to test a claim. The next challenge is choosing what deserves a passing score.</p></section>
+<a class="ref" href="/sources/index.html#v4">Evidence and reproduction ↗</a><nav class="pager"><a href="/v4/results.html"><small>← Previous</small>Did V4 actually improve Orbit?</a><a href="/v4/lessons.html"><small>Next →</small>What I learned building V4</a></nav></article>

@@ -1,0 +1,24 @@
+<title>Can I trust Orbit’s file references? — Orbit</title><meta name="description" content="The second December candidate found the right entry point and put it near line 385."><nav class="side"><details open><summary>V4 · Execution</summary></details></nav>
+<article data-status="Measured"><div class="kicker">Chapter 38 &nbsp; / &nbsp; V4 · Execution</div><h1>Can I trust Orbit’s file references?</h1><div class="meta">Rudra Prajapati · 2 min read · December 31, 2026</div>
+<p class="lead">The second December candidate found the right entry point and put it near line 385. In the frozen file, turn starts at line 62. A reader following that reference ends up hundreds of lines downstream in the same function.</p>
+<h2 id="two-coordinate-systems">Two coordinate systems<button class="anchor" data-anchor="two-coordinate-systems" aria-label="Copy section link">#</button></h2>
+<p>A character offset tells a program where to resume decoding. A line number tells a developer where to look. Counting newline characters from the start of a partial excerpt won’t recover an absolute location. I need the original start line as well. V4 makes line reads a production default and adds numbers for presentation, leaving raw text intact for hashing and pagination.</p>
+<figure class="performance" id="lab-citations"></figure>
+<h2 id="what-i-actually-sent-twice">What I actually sent twice<button class="anchor" data-anchor="what-i-actually-sent-twice" aria-label="Copy section link">#</button></h2>
+<p>I made a disposable 160-line file. The first read of lines 1–100 produced a serialized message of 2,485 characters. The identical request produced 308. Then I asked for 80–150. The message reused the overlap and delivered the extension. Two filesystem cache hits had accumulated. After I inserted a comment and revalidated the file, the next read showed the change and the hit count stayed at two.</p>
+<p>I also compared cache reuse with forced fresh reads on a separate fixture. Both V3 and V4 sent 316 characters on the second identical read. Forcing a fresh read raised those figures to 2,102 and 2,494 respectively. Exact duplicate reuse already existed in V3. A smaller message measures fewer serialized characters. The tool was still called. A hit can avoid decoding a small file without eliminating the model turn. The page cache retains up to eight small decoded files per its size rules. A large file can still need decoding.</p>
+<details class="walk"><summary>Inside numbered · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Keep original offsets and text</li><li>Check path and version</li><li>Compare delivered lines against active evidence</li><li>Reference a matching range</li><li>Number newly delivered lines</li><li>Validate a cited range against a capture</li></ol><figure class="snippet"><figcaption>V4 working tree · apps/anthropic/src/tools/filesystem/citations.ts · numbered · lines 3–12</figcaption><button class="copy" data-code="">Copy</button><pre><code>export function numbered(raw: string, start: number) {
+  const lines = raw.split(&quot;\n&quot;);
+  return lines
+    .map((line, i) =&gt;
+      !line &amp;&amp; i === lines.length - 1
+        ? &quot;&quot;
+        : start + i + &quot;: &quot; + line.replace(/\r$/, &quot;&quot;),
+    )
+    .join(&quot;\n&quot;);
+}</code></pre></figure></details>
+<p>The numbering helper handles blank lines, carriage returns and the final newline. In the capture test, 1–100 and 122 were accepted and 151 rejected. That’s three correct decisions on three probes, including a negative control. It says nothing about whether the explanation follows from the excerpt.</p>
+<h2 id="the-cost-of-navigability">The cost of navigability<button class="anchor" data-anchor="the-cost-of-navigability" aria-label="Copy section link">#</button></h2>
+<p>Numbering the frozen corpus raised the local estimate from 108,182 to 122,444 tokens. The repository index can reuse unchanged documents across three workspaces, though refresh still scans paths and metadata. In eleven local repetitions median refresh took 75.82 ms against 125.97 ms for forced rebuilds. Rename and edit tests check freshness.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>Finding a source faster helps only one part of a turn. When the model requests several independent sources together, the next question is how long it waits for all of them.</p></section>
+<a class="ref" href="/sources/index.html#v4">Evidence and reproduction ↗</a><nav class="pager"><a href="/v4/recovery.html"><small>← Previous</small>When two context policies disagree</a><a href="/v4/tools.html"><small>Next →</small>Why read independent files one at a time?</a></nav></article>

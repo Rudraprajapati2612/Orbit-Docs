@@ -1,0 +1,23 @@
+<title>When to think and when to answer — Orbit</title><meta name="description" content="A bug investigation might require tracing a timeout across three files."><nav class="side"><details open><summary>V4 · Reasoning</summary></details></nav>
+<article data-status="Measured"><div class="kicker">Chapter 33 &nbsp; / &nbsp; V4 · Reasoning</div><h1>When to think and when to answer</h1><div class="meta">Rudra Prajapati · 2 min read · December 31, 2026</div>
+<p class="lead">A bug investigation might require tracing a timeout across three files. Once I’ve found the timer and the handler, writing “the request expires after 15 seconds” is a different job. V3 could give both jobs the same generation ceiling.</p>
+<h2 id="two-separate-decisions">Two separate decisions<button class="anchor" data-anchor="two-separate-decisions" aria-label="Copy section link">#</button></h2>
+<p>I can cap total generation with max_tokens. I can also ask this provider to disable thinking. Changing one control doesn’t guarantee any particular split in the other. An allowance of 2,048 tokens means the response may use up to that many. A one-word answer can stop much earlier.</p>
+<p>In the standalone loop, planning and interpreting evidence happen within investigation. Error diagnosis can happen there too. These labels describe work within the phase. Only investigation, synthesis and continuation are states in AgentState. Local tool execution doesn’t spend a separate model call thinking.</p>
+<figure class="performance" id="lab-policy"></figure>
+<h2 id="what-the-gateway-actually-did">What the gateway actually did<button class="anchor" data-anchor="what-the-gateway-actually-did" aria-label="Copy section link">#</button></h2>
+<p>I checked the archived capability probes against the code. In a complex 384-token probe, default and adaptive each used 384 thinking tokens. Disabled returned a text block and zero thinking. Low and high each used 384 thinking tokens too. A successful HTTP response showed the gateway accepted the setting. It didn’t show that each setting controlled effort reliably.</p>
+<p>The route check compares a known provider and model string. It doesn’t discover capabilities on the fly. On the configured route, the loop disables thinking outside investigation. A recovery that rebuilds input and returns to investigation still uses the default.</p>
+<details class="walk"><summary>Inside allocation · pseudocode and source</summary><b>Simplified pseudocode</b><ol><li>Find the allowed ceiling after input and margin</li><li>Classify short and complex requests</li><li>Favor the ceiling when finishing or nearly full</li><li>Otherwise allow growth from previous output</li><li>Subtract earlier usage and current input</li><li>Clamp to tokens and configured funds</li></ol><figure class="snippet"><figcaption>V4 working tree · apps/anthropic/src/agent/policy.ts · allocation · lines 46–53</figcaption><button class="copy" data-code="">Copy</button><pre><code>  const desired =
+    finishing || s.previousOutput &gt;= cap * 0.9
+      ? cap
+      : concise
+        ? Math.max(2048, s.previousOutput * 2)
+        : complex || s.executions.length &gt;= 4
+          ? cap
+          : Math.max(4096, s.previousOutput * 2);</code></pre></figure></details>
+<p>In an isolated comparison with 4,000 input tokens, the fixed ceiling was 8,192 for all three prompts. The adaptive allocator returned 2,048 for “briefly”, 4,096 for “hello” and 8,192 for “investigate”. The test measures limits. Actual consumption depends on the response. The ternary expression gives finishing priority over brevity. Four executions can raise the ordinary allowance. The remaining calculation also checks session spending. A cap below the desired value wins. I can test this arithmetic without buying any output.</p>
+<h2 id="a-cheaper-wrong-answer">A cheaper wrong answer<button class="anchor" data-anchor="a-cheaper-wrong-answer" aria-label="Copy section link">#</button></h2>
+<p>The experimental V4 averaged just under 302 thinking tokens per attempt, yet all three reports stopped investigating too early. The route could honor a switch and still give me an incomplete investigation. Those runs changed several controls together, so I can’t assign their latency to this switch alone.</p>
+<section class="end"><h2 id="lessons">What I learned</h2><p>The harder decision was when to switch. A neat explanation of a partially read test suite would still mislead me.</p></section>
+<a class="ref" href="/sources/index.html#v4">Evidence and reproduction ↗</a><nav class="pager"><a href="/v4/output.html"><small>← Previous</small>My agent was thinking more than it was answering</a><a href="/v4/synthesis.html"><small>Next →</small>How much evidence is enough?</a></nav></article>

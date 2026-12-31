@@ -4,3 +4,4 @@ import dynamic from "next/dynamic";
 export const Explorer = dynamic(() =>
   import("./Explorer").then((m) => m.Explorer),
 );
+export const PerformanceLab = dynamic(() => import("./PerformanceLab"));

@@ -822,3 +822,102 @@ article .config input {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+.performance {
+  max-width: 100%;
+  box-sizing: border-box;
+  scroll-margin-top: 100px;
+}
+.performance select {
+  display: block;
+  margin-top: 5px;
+}
+.performance details {
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+  margin-top: 10px;
+}
+.performance summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.performance small {
+  font: 13px/1.6 var(--sans);
+  color: var(--ink);
+}
+.performance pre {
+  max-height: 24rem;
+  overflow: auto;
+  font: 13px/1.6 var(--mono);
+  padding: 12px;
+  background: var(--paper);
+}
+.performance .chosen {
+  background: var(--subtle);
+  color: var(--accent);
+  font-weight: bold;
+}
+.pBar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 10px;
+  margin-block: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.pBar div,
+.pSpan div {
+  grid-column: 1/-1;
+  background: var(--line);
+  height: 9px;
+  border-radius: 2px;
+}
+.pBar i,
+.pSpan i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.pBar i.vThree {
+  background: var(--ink);
+}
+.pSpan {
+  display: grid;
+  grid-template-columns: 18px 1fr 84px;
+  align-items: center;
+  font: 12px/2 var(--mono);
+  gap: 6px;
+}
+.pSpan div {
+  grid-column: 2;
+}
+.pTable {
+  overflow: auto;
+  max-height: 28rem;
+  margin-top: 10px;
+}
+.pTable table {
+  font: 13px/1.5 var(--sans);
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.pTable :is(th, td) {
+  padding: 8px;
+  min-width: 88px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.pTable th:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+  max-width: 132px;
+}
+.pTable thead {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 2;
+}
